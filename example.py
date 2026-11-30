@@ -28,6 +28,7 @@ async def example():
     folder_mode = False  # 是否将每个作品的文件储存至单独的文件夹
     image_download = True  # 图文、图集作品文件下载开关
     video_download = True  # 视频作品文件下载开关
+    audio_download = True  # 是否从视频作品中提取 MP3 音频文件
     album_download_mode = "images"  # 图集作品下载形式：images（图片）或 video（视频）
     cover_download = False  # 作品封面下载开关
     live_download = False  # 图文动图文件下载开关
@@ -57,6 +58,7 @@ async def example():
         folder_mode=folder_mode,
         image_download=image_download,
         video_download=video_download,
+        audio_download=audio_download,
         album_download_mode=album_download_mode,
         cover_download=cover_download,
         live_download=live_download,

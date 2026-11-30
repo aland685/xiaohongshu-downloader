@@ -1,6 +1,8 @@
 <div align="center">
 <img src="static/XHS-Downloader.png" alt="XHS-Downloader" height="256" width="256"><br>
-<h1>XHS-Downloader</h1>
+<h1>小红书下载器</h1>
+<p><strong>Based on <a href="https://github.com/JoeanAmier/XHS-Downloader">JoeanAmier/XHS-Downloader</a>, original author: JoeanAmier. This modified version is also licensed under GNU General Public License v3.0.</strong></p>
+<p>Modified repository: <a href="https://github.com/aland685/xiaohongshu-downloader">aland685/xiaohongshu-downloader</a></p>
 <p><a href="README.md">简体中文</a> | English</p>
 <a href="https://www.star-history.com/joeanamier/xhs-downloader">
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending" /></picture>
@@ -71,6 +73,7 @@
 <li><code>https://www.xiaohongshu.com/explore/NoteID?xsec_token=XXX</code></li>
 <li><code>https://www.xiaohongshu.com/discovery/item/NoteID?xsec_token=XXX</code></li>
 <li><code>https://www.rednote.com/discovery/item/NoteID?xsec_token=XXX</code></li>
+<li><code>https://www.rednote.com/zh/discovery/item/NoteID</code> (language prefixes such as <code>/zh/</code> and <code>/en/</code> are supported)</li>
 <li><code>https://www.xiaohongshu.com/user/profile/AuthorID/NoteID?xsec_token=XXX</code></li>
 <li><code>https://www.rednote.com/user/profile/AuthorID/NoteID?xsec_token=XXX</code></li>
 <li><code>https://xhslink.com/ShareCode</code></li>
@@ -80,10 +83,11 @@
 </ul>
 <h1>🥣 Usage</h1>
 <p>If you only need to download notes files, it is recommended to choose <b>Program Run</b>; if you have other needs, it is recommended to choose <b>Source Code Run</b>!</p>
+<p><b>Installer:</b> download <code>小红书下载器_Setup_2.9.1.exe</code> and run it. The install directory can be changed; the download root defaults to the fixed disk with the most free space and can be changed. The app creates the 视频 / 音频 / 图文 subfolders there.</p>
 <p>⚠️ Cookies are optional. If issues occur, please try configuring or updating them and retry!</p>
 <p>⚠️ When Cookie is not set, video works can only be downloaded in low resolution; it is recommended to configure Cookie to obtain higher quality (no need to log in to the account)!</p>
 <h2>🖱 Program Run</h2>
-<p>⭐ Mac OS, Windows 10 and above users can go to <a href="https://github.com/JoeanAmier/XHS-Downloader/releases/latest">Releases</a> or <a href="https://github.com/JoeanAmier/XHS-Downloader/actions">Actions</a> to download the program package, unzip it, open the program folder, and double-click to run <code>main</code> to use.</p>
+<p>⭐ Mac OS, Windows 10 and above users can go to <a href="https://github.com/aland685/xiaohongshu-downloader/releases/latest">Releases</a> or <a href="https://github.com/JoeanAmier/XHS-Downloader/actions">Actions</a> to download the program package, unzip it, open the program folder, and double-click to run <code>main</code> to use.</p>
 <p>⭐ This project includes GitHub Actions for automatic building executable files. Users can use GitHub Actions to build the latest source code into executable files at any time!</p>
 <p>⭐ For the automatic building executable files tutorial, please refer to the <code>Build of Executable File Guide</code> section of this document. If you need a more detailed step-by-step tutorial with illustrations, please <a href="https://mp.weixin.qq.com/s/TorfoZKkf4-x8IBNLImNuw">check out this article</a>!</p>
 <p><strong>Note: Due to the macOS platform's executable file <code>main</code> not being code-signed, it will be restricted by system security measures on first run. Please execute the command <code>xattr -cr project_folder_path</code> in the terminal to remove the security flag, after which it can run normally.</strong></p>
@@ -94,7 +98,7 @@
 <h2>⌨️ Run from Source Code</h2>
 <ol>
 <li>Install <a href="https://www.python.org/">Python</a> interpreter version not lower than <code>3.12</code></li>
-<li>Download the latest source code or the source code released in <a href="https://github.com/JoeanAmier/XHS-Downloader/releases/latest">Releases</a> to your local machine</li>
+<li>Download the latest source code or the source code released in <a href="https://github.com/aland685/xiaohongshu-downloader/releases/latest">Releases</a> to your local machine</li>
 <ol><b>Install project dependencies using pip</b>
 <li>Run the command <code>python -m venv venv</code> to create a virtual environment (optional)</li>
 <li>Run the command <code>.\venv\Scripts\activate.ps1</code> or <code>venv\Scripts\activate</code> to activate the virtual environment (optional)</li>
@@ -356,6 +360,7 @@ async def example():
     folder_mode = False  # Whether to store each note's files in a separate folder
     image_download = True  # Image/album note download switch
     video_download = True  # Video note download switch
+    audio_download = False  # Whether to extract an MP3 audio file from video notes
     album_download_mode = "images"  # Album note download format: images or video
     cover_download = False  # Note cover download switch
     live_download = False  # Image GIF file download switch
@@ -384,6 +389,7 @@ async def example():
         folder_mode=folder_mode,
         image_download=image_download,
         video_download=video_download,
+        audio_download=audio_download,
         album_download_mode=album_download_mode,
         cover_download=cover_download,
         live_download=live_download,
@@ -528,6 +534,12 @@ async def example():
 <td align="center">video_download</td>
 <td align="center">bool</td>
 <td align="center">Switch for downloading video notes files</td>
+<td align="center">true</td>
+</tr>
+<tr>
+<td align="center">audio_download</td>
+<td align="center">bool</td>
+<td align="center">Whether to extract an MP3 audio file from video notes; requires <code>video_download</code> to be enabled; the original video is kept</td>
 <td align="center">true</td>
 </tr>
 <tr>

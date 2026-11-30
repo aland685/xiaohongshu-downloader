@@ -1,16 +1,12 @@
 from source.expansion import Namespace
+
+from ..module import RULES
 from .request import Html
 
 __all__ = ["Video"]
 
 
 class Video:
-    VIDEO_LINK = (
-        "video",
-        "consumer",
-        "originVideoKey",
-    )
-
     @classmethod
     def deal_video_link(
         cls,
@@ -22,8 +18,8 @@ class Video:
     @classmethod
     def generate_video_link(cls, data: Namespace) -> list:
         return (
-            [Html.format_url(f"https://sns-video-bd.xhscdn.com/{t}")]
-            if (t := data.safe_extract(".".join(cls.VIDEO_LINK)))
+            [Html.format_url(f"{RULES.hosts['video']}/{t}")]
+            if (t := data.safe_extract(RULES.path("video_key")))
             else []
         )
 
@@ -48,9 +44,9 @@ class Video:
 
     @staticmethod
     def get_video_items(data: Namespace) -> list:
-        keys = data.safe_extract("video.media.stream").__dict__.keys()
+        keys = data.safe_extract(RULES.path("video_stream")).__dict__.keys()
         items = []
         for key in keys:
-            item = data.safe_extract(f"video.media.stream.{key}", [])
+            item = data.safe_extract(f"{RULES.path('video_stream')}.{key}", [])
             items.extend(item)
         return items

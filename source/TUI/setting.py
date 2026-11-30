@@ -176,6 +176,16 @@ class Setting(Screen):
                     value=self.data["video_download"],
                 ),
                 Checkbox(
+                    _("提取视频音频（MP3）"),
+                    id="audio_download",
+                    value=self.data["audio_download"],
+                ),
+                Checkbox(
+                    _("按类型分文件夹"),
+                    id="media_split",
+                    value=self.data["media_split"],
+                ),
+                Checkbox(
                     _("图文作品下载开关"),
                     id="image_download",
                     value=self.data["image_download"],
@@ -322,6 +332,8 @@ class Setting(Screen):
                 "language": self.query_one("#language").value,
                 "image_download": self.query_one("#image_download").value,
                 "video_download": self.query_one("#video_download").value,
+                "audio_download": self.query_one("#audio_download").value,
+                "media_split": self.query_one("#media_split").value,
                 "cover_download": self.query_one("#cover_download").value,
                 "live_download": self.query_one("#live_download").value,
                 "download_record": self.query_one("#download_record").value,
@@ -332,6 +344,8 @@ class Setting(Screen):
                 "video_preference": self.query_one("#video_preference").value,
                 "album_download_mode": album_mode.name,
                 "note_format": self.query_one("#note_format").value,
+                "config_version": self.data.get("config_version", 2),
+                "disclaimer_accepted": self.data.get("disclaimer_accepted", False),
             }
         )
 

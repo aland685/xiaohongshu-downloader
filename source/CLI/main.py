@@ -23,6 +23,7 @@ from source.application import XHS
 
 # from source.expansion import BrowserCookie
 from source.module import (
+    APP_NAME,
     PROJECT,
     VOLUME,
     Settings,
@@ -182,6 +183,15 @@ class CLI:
                 "choice",
                 _("视频下载偏好，支持：resolution、bitrate、size"),
             ),
+            (
+                "--audio_download",
+                "-ad",
+                "bool",
+                fill(
+                    _("是否从视频作品中提取 MP3 音频文件，需同时开启视频作品下载"),
+                    width=55,
+                ),
+            ),
             ("--download_record", "-dr", "bool", _("作品下载记录开关")),
             (
                 "--folder_mode",
@@ -233,7 +243,7 @@ class CLI:
             # ),
             ("--update_settings", "-us", "flag", _("是否更新配置文件")),
             ("--help", "-h", "flag", _("查看详细参数说明")),
-            ("--version", "-v", "flag", _("查看 XHS-Downloader 版本")),
+            ("--version", "-v", "flag", _("查看小红书下载器版本")),
         )
 
         for option in options:
@@ -243,13 +253,13 @@ class CLI:
             Panel(
                 table,
                 border_style="bold",
-                title="XHS-Downloader CLI Parameters",
+                title=f"{APP_NAME} CLI Parameters",
                 title_align="left",
             )
         )
 
 
-@command(name="XHS-Downloader", help=PROJECT)
+@command(name=APP_NAME, help=PROJECT)
 @option(
     "--url",
     "-u",
@@ -334,6 +344,11 @@ class CLI:
     "--video_preference",
     "-vp",
     type=Choice(["resolution", "bitrate", "size"]),
+)
+@option(
+    "--audio_download",
+    "-ad",
+    type=bool,
 )
 @option(
     "--download_record",

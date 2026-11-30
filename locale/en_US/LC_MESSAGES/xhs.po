@@ -1384,3 +1384,276 @@ msgstr "RedNote web cookie, no login required, parameters not set"
 
 #~ msgid "内置 Chrome User Agent"
 #~ msgstr "Chrome User Agent"
+
+#: XHS-Downloader/source/application/audio.py
+msgid "未安装 av 模块，请运行 pip install av 后重试"
+msgstr "The av module is not installed, run pip install av and try again"
+
+#: XHS-Downloader/source/application/audio.py
+msgid "视频文件不包含音频流"
+msgstr "The video file contains no audio stream"
+
+#: XHS-Downloader/source/application/download.py
+msgid "视频作品下载功能已关闭，跳过提取音频"
+msgstr "Video download function is disabled, skipping audio extraction"
+
+#: XHS-Downloader/source/application/download.py
+#, python-brace-format
+msgid "音频文件 {0} 已存在，跳过提取"
+msgstr "Audio file {0} already exists, skipping extraction"
+
+#: XHS-Downloader/source/application/download.py
+#, python-brace-format
+msgid "未找到视频文件 {0}，跳过提取音频"
+msgstr "Video file {0} not found, skipping audio extraction"
+
+#: XHS-Downloader/source/application/download.py
+#, python-brace-format
+msgid "开始提取音频：{0}"
+msgstr "Extracting audio: {0}"
+
+#: XHS-Downloader/source/application/download.py
+#, python-brace-format
+msgid "音频提取失败，错误信息：{0}"
+msgstr "Audio extraction failed, error: {0}"
+
+#: XHS-Downloader/source/application/download.py
+#, python-brace-format
+msgid "音频 {0} 提取成功"
+msgstr "Audio {0} extracted successfully"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "提取视频音频（MP3）"
+msgstr "Extract video audio (MP3)"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "开启后，视频作品下载成功时额外提取 MP3 音频文件，需同时开启视频作品下载开关"
+msgstr "When enabled, an MP3 audio file is extracted after a video note is downloaded; requires the video download switch to be enabled"
+
+#: XHS-Downloader/source/CLI/main.py
+msgid "是否从视频作品中提取 MP3 音频文件，需同时开启视频作品下载"
+msgstr "Whether to extract an MP3 audio file from video notes; requires video download to be enabled"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "复制小红书作品链接后会自动加入任务队列"
+msgstr "Copied RedNote note links will be added to the task queue automatically"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "作品标题"
+msgstr "Note title"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "作品ID"
+msgstr "Note ID"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "状态"
+msgstr "Status"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "时间"
+msgstr "Time"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "获取标题中…"
+msgstr "Fetching title…"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "未知标题"
+msgstr "Unknown title"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "未知ID"
+msgstr "Unknown ID"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "取消任务"
+msgstr "Cancel task"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "重试"
+msgstr "Retry"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "重试失败任务"
+msgstr "Retry failed tasks"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "搜索作品标题或作品ID"
+msgstr "Search note title or note ID"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "未找到匹配的作品"
+msgstr "No matching notes found"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "作品地址已复制"
+msgstr "Note address copied"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "该记录没有可复制的作品地址"
+msgstr "This record has no note address to copy"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "任务重试失败"
+msgstr "Failed to retry task"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "没有可重试的失败任务"
+msgstr "No failed tasks to retry"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "复制作品地址"
+msgstr "Copy note address"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "粘贴"
+msgstr "Paste"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "粘贴并处理"
+msgstr "Paste and process"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "清空"
+msgstr "Clear"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "操作"
+msgstr "Actions"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "开启后，作品处理结果会写入 ExploreID.db（SQLite 数据库）；只有成功的作品会被跳过，失败作品可以重新处理"
+msgstr "When enabled, processing results are written to ExploreID.db (SQLite); only successful notes are skipped, and failed notes can be retried"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "小红书作品下载工具，基于 XHS-Downloader 修改，遵循 GNU General Public License v3.0。"
+msgstr "A Xiaohongshu note download tool based on XHS-Downloader, licensed under GNU General Public License v3.0."
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "跳转至项目源码仓库"
+msgstr "Open the project source repository"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "查看小红书下载器版本"
+msgstr "View Xiaohongshu Downloader version"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "标题解析中…"
+msgstr "Resolving title…"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "标题获取失败（作品可能已删除）"
+msgstr "Failed to get title (the note may have been deleted)"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "标题解析失败"
+msgstr "Title resolution failed"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "开源协议：GNU General Public License v3.0"
+msgstr "License: GNU General Public License v3.0"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "项目源码："
+msgstr "Source: "
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "小红书下载器"
+msgstr "Xiaohongshu Downloader"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "获取数据中…"
+msgstr "Fetching data…"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "等待处理"
+msgstr "Waiting"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "进度"
+msgstr "Progress"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "收尾中"
+msgstr "Finishing"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "计算中…"
+msgstr "Calculating…"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "剩余 {0}"
+msgstr "{0} left"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "{0} 个文件"
+msgstr "{0} files"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "规则热修"
+msgstr "Rules hotfix"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "手动检查并应用链接、请求头、CDN 和解析路径规则；不执行远程代码"
+msgstr "Manually check and apply link, header, CDN and parsing-path rules; no remote code is executed"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "当前规则版本"
+msgstr "Current rules version"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "更新时间"
+msgstr "Updated at"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "来源"
+msgstr "Source"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "内置规则"
+msgstr "Built-in rules"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "本地缓存"
+msgstr "Local cache"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "在线更新"
+msgstr "Online update"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "检查规则"
+msgstr "Check rules"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "恢复内置"
+msgstr "Restore built-in"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "规则已更新到版本 {0}"
+msgstr "Rules updated to version {0}"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "确定恢复内置规则？本地规则缓存会被删除。"
+msgstr "Restore built-in rules? The local rules cache will be removed."
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "已恢复内置规则"
+msgstr "Built-in rules restored"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "按类型分文件夹"
+msgstr "Split by type"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "开启后，视频、音频和图文分别保存到“视频 / 音频 / 图文”子文件夹"
+msgstr "When enabled, videos, audio and images are saved in the 视频 / 音频 / 图文 subfolders"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "稍后"
+msgstr "Later"
+
+#: XHS-Downloader/source/GUI/ui_strings.py
+msgid "前往下载"
+msgstr "Download"

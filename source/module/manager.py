@@ -11,7 +11,8 @@ from curl_cffi.requests.exceptions import RequestException, Timeout
 from source.expansion import remove_empty_directories
 
 from ..translation import _
-from .static import HEADERS, IMPERSONATE, WARNING
+from .static import IMPERSONATE, WARNING
+from .rules import RULES
 from .tools import get_site_referer, logging
 
 if TYPE_CHECKING:
@@ -81,6 +82,11 @@ class Manager:
         cleaner: "Cleaner",
         print_object,
         album_download_mode: str = "images",
+        audio_download: bool = True,
+        media_split: bool = True,
+        video_folder: str = "视频",
+        audio_folder: str = "音频",
+        image_folder: str = "图文",
     ):
         self.print = print_object
         self.root = root
@@ -89,7 +95,7 @@ class Manager:
         self.path = self.__check_path(path)
         self.folder = self.__check_folder(folder)
         self.compatible()
-        self.blank_headers = HEADERS.copy()
+        self.blank_headers = RULES.headers.copy()
         self.impersonate = self.__check_impersonate(impersonate)
         self.retry = self.__check_integer(retry, 5, 0)
         self.avg_delay = self.__check_float(avg_delay, 6.0, 0.1)
@@ -122,6 +128,11 @@ class Manager:
         )
         self.image_download = self.check_bool(image_download, True)
         self.video_download = self.check_bool(video_download, True)
+        self.audio_download = self.check_bool(audio_download, True)
+        self.media_split = self.check_bool(media_split, True)
+        self.video_folder = self.filter_name(video_folder) or "视频"
+        self.audio_folder = self.filter_name(audio_folder) or "音频"
+        self.image_folder = self.filter_name(image_folder) or "图文"
         self.album_download_mode = self.check_album_download_mode(album_download_mode)
         self.cover_download = self.check_bool(cover_download, False)
         self.video_preference = self.check_video_preference(video_preference)
@@ -291,14 +302,16 @@ class Manager:
         return headers
 
     def __check_impersonate(self, impersonate: str) -> str:
-        if impersonate in get_args(BrowserTypeLiteral):
+        supported = get_args(BrowserTypeLiteral)
+        if impersonate in supported:
             return impersonate
+        default = RULES.impersonate if RULES.impersonate in supported else IMPERSONATE
         logging(
             self.print,
-            _("impersonate 参数错误，使用默认值: {0}").format(IMPERSONATE),
+            _("impersonate 参数错误，使用默认值: {0}").format(default),
             WARNING,
         )
-        return IMPERSONATE
+        return default
 
     def print_proxy_tip(
         self,

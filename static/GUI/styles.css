@@ -747,6 +747,10 @@ input:checked + .checkmark {
     border-radius: 8px;
 }
 
+.view[data-page="queue"] > .metric-strip {
+    grid-template-columns: repeat(5, 1fr);
+}
+
 .metric-strip > div {
     display: flex;
     min-width: 0;
@@ -2642,4 +2646,429 @@ dialog.modal::backdrop {
         flex: 1 1 0;
         min-width: 0;
     }
+}
+
+/* ---- 作品列表（任务队列 / 下载记录） ---- */
+.note-table-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 2.2fr) minmax(120px, 1fr) 78px 88px;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: #fbfaf9;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.history-table-head {
+    grid-template-columns: 34px minmax(0, 2.2fr) minmax(120px, 1fr) 78px 140px;
+}
+
+.queue-results {
+    display: flex;
+    flex-direction: column;
+}
+
+.queue-results .note-list {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.queue-item {
+    grid-template-columns: minmax(0, 2.2fr) minmax(120px, 1fr) 78px 88px;
+    gap: 12px;
+    align-items: center;
+    min-height: 54px;
+    padding: 10px 16px;
+}
+
+.note-title {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 21px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.note-id {
+    min-width: 0;
+    overflow: hidden;
+    color: #565b63;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.note-time {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.note-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.queue-item .status-text,
+.history-record .status-text {
+    justify-content: flex-start;
+}
+
+.history-record {
+    grid-template-columns: 34px minmax(0, 2.2fr) minmax(120px, 1fr) 78px 140px;
+    gap: 12px;
+    min-height: 48px;
+    padding: 8px 16px;
+}
+
+.history-record .note-title {
+    font-weight: 500;
+}
+
+.monitor-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 14px 18px;
+}
+
+.monitor-inline-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.monitor-inline-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.monitor-created {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.topbar-monitor {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 14px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--red-soft);
+    color: var(--red);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.topbar-monitor i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--red);
+}
+
+.context-menu {
+    position: fixed;
+    z-index: 9999;
+    min-width: 170px;
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+}
+
+.context-menu[hidden] {
+    display: none;
+}
+
+.context-menu-item {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.context-menu-item:hover:not(:disabled) {
+    background: var(--red-soft);
+    color: var(--red);
+}
+
+.context-menu-item:disabled {
+    color: var(--subtle);
+    cursor: default;
+}
+
+@media (max-width: 900px) {
+    .note-table-head {
+        display: none;
+    }
+
+    .queue-item {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "title status"
+            "id actions";
+        row-gap: 4px;
+    }
+
+    .queue-item .note-title {
+        grid-area: title;
+    }
+
+    .queue-item .note-id {
+        grid-area: id;
+    }
+
+    .queue-item .status-text {
+        grid-area: status;
+        justify-self: end;
+    }
+
+    .queue-item .note-actions {
+        grid-area: actions;
+        justify-self: end;
+    }
+
+    .history-record {
+        grid-template-columns: 30px minmax(0, 1fr) auto;
+        grid-template-areas:
+            "check title status"
+            "check id time";
+        row-gap: 2px;
+    }
+
+    .history-record .record-checkbox {
+        grid-area: check;
+    }
+
+    .history-record .note-title {
+        grid-area: title;
+    }
+
+    .history-record .note-id {
+        grid-area: id;
+    }
+
+    .history-record .status-text {
+        grid-area: status;
+        justify-self: end;
+    }
+
+    .history-record .note-time {
+        grid-area: time;
+        justify-self: end;
+    }
+}
+
+/* ---- 任务行内下载进度 ---- */
+.queue-processing-layout {
+    display: block;
+}
+
+.queue-processing-layout .queue-panel {
+    height: 100%;
+}
+
+.queue-table-head,
+.queue-item {
+    grid-template-columns:
+        minmax(0, 2.2fr)
+        minmax(110px, 0.9fr)
+        86px
+        minmax(210px, 1.5fr)
+        88px;
+}
+
+.task-progress {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.progress-track {
+    position: relative;
+    height: 7px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #f1e7e9;
+}
+
+.progress-track i {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #e9343a, #ff7c82);
+    transition: width 250ms ease;
+}
+
+.progress-track.completed i {
+    background: linear-gradient(90deg, #2f9e63, #55c98c);
+}
+
+.progress-track.indeterminate i {
+    width: 35%;
+    animation: progress-slide 1.2s ease-in-out infinite;
+}
+
+.progress-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.progress-meta strong {
+    color: var(--red);
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.progress-track.completed + .progress-meta strong {
+    color: var(--green);
+}
+
+.progress-empty {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.compact-progress {
+    height: 3px;
+    margin-top: 5px;
+    background: #f1e7e9;
+}
+
+.compact-progress i {
+    background: linear-gradient(90deg, #e9343a, #ff7c82);
+}
+
+.compact-progress.indeterminate i {
+    width: 35%;
+    animation: progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes progress-slide {
+    0% {
+        transform: translateX(-120%);
+    }
+
+    100% {
+        transform: translateX(320%);
+    }
+}
+
+@media (max-width: 900px) {
+    .queue-item {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "title status"
+            "id actions"
+            "progress progress";
+        row-gap: 4px;
+    }
+
+    .queue-item .task-progress {
+        grid-area: progress;
+    }
+}
+
+/* ---- 规则热修 ---- */
+.rules-setting {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.rules-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.rules-heading strong {
+    font-size: 14px;
+}
+
+.rules-heading span {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.rules-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.rules-grid div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.rules-grid span {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.rules-grid strong {
+    overflow: hidden;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rules-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+#rulesError {
+    max-width: 60%;
+    color: var(--red);
+    font-size: 12px;
+    overflow-wrap: anywhere;
 }

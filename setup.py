@@ -16,6 +16,7 @@ def include_distribution_metadata(distribution_name):
 
 build_exe_options = {
     "packages": [
+        "av",
         "rich",
         "opentelemetry",
         "uvicorn",
@@ -32,7 +33,7 @@ executables = [
     Executable(
         script="main.py",
         icon="./static/XHS-Downloader",
-        target_name="XHS-Downloader",
+        target_name="小红书下载器",
     )
 ]
 
@@ -42,7 +43,7 @@ if platform == "win32":
             script="main.py",
             base="gui",
             icon="./static/XHS-Downloader",
-            target_name="XHS-Downloader-GUI",
+            target_name="小红书下载器-GUI",
         )
     )
 

@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "rules_version": 2026120101,
+  "min_app_version": "2.9.0",
+  "max_app_version": "2.9.99",
+  "updated_at": "2026-12-01T00:00:00+08:00",
+  "impersonate": "chrome146",
+  "links": {
+    "link_xhs": "(?:https?://)?www\\.xiaohongshu\\.com(?:/[A-Za-z]{2}(?:[-_][A-Za-z]{2})?)?/explore/\\S+",
+    "user": "(?:https?://)?www\\.(?:xiaohongshu|rednote)\\.com(?:/[A-Za-z]{2}(?:[-_][A-Za-z]{2})?)?/user/profile/[a-z0-9]+/\\S+",
+    "share": "(?:https?://)?www\\.(?:xiaohongshu|rednote)\\.com(?:/[A-Za-z]{2}(?:[-_][A-Za-z]{2})?)?/discovery/item/\\S+",
+    "short": "(?:https?://)?xhslink\\.(?:com|cn)/[^\\s\\\"<>\\\\^`{|}，。；！？、【】《》]+",
+    "id": "(?:explore|discovery/item|item|user/profile/[a-z0-9]+)/([^/?#\\s]+)"
+  },
+  "headers": {
+    "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+    "accept-language": "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"
+  },
+  "hosts": {
+    "video": "https://sns-video-bd.xhscdn.com",
+    "image": "https://sns-img-bd.xhscdn.com",
+    "image_fixed": "https://ci.xiaohongshu.com",
+    "short": "https://xhslink.com"
+  },
+  "paths": {
+    "title": "title",
+    "desc": "desc",
+    "type": "type",
+    "note_id": "noteId",
+    "video_key": "video.consumer.originVideoKey",
+    "video_stream": "video.media.stream",
+    "image_list": "imageList",
+    "image_file_id": "fileId",
+    "image_url_default": "urlDefault",
+    "image_url_pre": "urlPre",
+    "image_live_stream": "stream",
+    "nickname": "user.nickname",
+    "nickname_alt": "user.nickName",
+    "user_id": "user.userId",
+    "tag_list": "tagList",
+    "time": "time",
+    "last_update_time": "lastUpdateTime",
+    "interact_favorite": "interactInfo.collectedCount",
+    "interact_comment": "interactInfo.commentCount",
+    "interact_share": "interactInfo.shareCount",
+    "interact_like": "interactInfo.likedCount"
+  }
+}

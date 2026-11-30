@@ -1,6 +1,8 @@
 <div align="center">
 <img src="static/XHS-Downloader.png" alt="XHS-Downloader" height="256" width="256"><br>
-<h1>XHS-Downloader</h1>
+<h1>小红书下载器</h1>
+<p><strong>本项目基于 <a href="https://github.com/JoeanAmier/XHS-Downloader">JoeanAmier/XHS-Downloader</a> 修改，原作者：JoeanAmier；修改版同样遵循 GNU General Public License v3.0。</strong></p>
+<p>修改版仓库：<a href="https://github.com/aland685/xiaohongshu-downloader">aland685/xiaohongshu-downloader</a></p>
 <p>简体中文 | <a href="README_EN.md">English</a></p>
 <a href="https://www.star-history.com/joeanamier/xhs-downloader">
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending" /></picture>
@@ -71,6 +73,7 @@
 <li><code>https://www.xiaohongshu.com/explore/作品ID?xsec_token=XXX</code></li>
 <li><code>https://www.xiaohongshu.com/discovery/item/作品ID?xsec_token=XXX</code></li>
 <li><code>https://www.rednote.com/discovery/item/作品ID?xsec_token=XXX</code></li>
+<li><code>https://www.rednote.com/zh/discovery/item/作品ID</code>（支持 <code>/zh/</code>、<code>/en/</code> 等语言前缀）</li>
 <li><code>https://www.xiaohongshu.com/user/profile/作者ID/作品ID?xsec_token=XXX</code></li>
 <li><code>https://www.rednote.com/user/profile/作者ID/作品ID?xsec_token=XXX</code></li>
 <li><code>https://xhslink.com/分享码</code></li>
@@ -80,10 +83,11 @@
 </ul>
 <h1>🥣 使用方法</h1>
 <p>如果仅需下载作品文件，建议选择 <b>程序运行</b> 或 <b>Docker 运行</b>；如果有其他需求，建议选择 <b>源码运行</b>！</p>
+<p><b>安装版：</b>下载 <code>小红书下载器_Setup_2.9.1.exe</code> 后双击安装。安装目录可以选择修改；下载目录默认选择剩余空间最大的固定磁盘，也可以手动修改，程序会在其中创建“视频 / 音频 / 图文”三个子文件夹。</p>
 <p>⚠️ Cookie 配置为非强制项；如遇功能异常，建议配置或更新 Cookie 后再次尝试！</p>
 <p>⚠️ 未设置 Cookie 时，视频作品只能下载低分辨率文件；建议配置 Cookie 以获取更高画质（无需登录账号）！</p>
 <h2>🖱 程序运行</h2>
-<p>⭐ Mac OS、Windows 10 及以上用户可前往 <a href="https://github.com/JoeanAmier/XHS-Downloader/releases/latest">Releases</a> 或者 <a href="https://github.com/JoeanAmier/XHS-Downloader/actions">Actions</a> 下载程序压缩包，解压后打开程序文件夹，双击运行 <code>main</code> 即可使用。</p>
+<p>⭐ Mac OS、Windows 10 及以上用户可前往 <a href="https://github.com/aland685/xiaohongshu-downloader/releases/latest">Releases</a> 或者 <a href="https://github.com/JoeanAmier/XHS-Downloader/actions">Actions</a> 下载程序压缩包，解压后打开程序文件夹，双击运行 <code>main</code> 即可使用。</p>
 <p>⭐ 本项目包含自动构建可执行文件的 GitHub Actions，使用者可以随时使用 GitHub Actions 将最新源码构建为可执行文件！</p>
 <p>⭐ 自动构建可执行文件教程请查阅本文档的 <code>构建可执行文件指南</code> 部分；如果需要更加详细的图文教程，请 <a href="https://mp.weixin.qq.com/s/TorfoZKkf4-x8IBNLImNuw">查阅文章</a>！</p>
 <p><strong>注意：由于 Mac OS 平台的可执行文件 <code>main</code> 未经过代码签名，首次运行时会受到系统安全限制。请先在终端执行 <code>xattr -cr 项目文件夹路径</code> 命令移除安全标记，执行一次后即可正常运行。</strong></p>
@@ -94,7 +98,7 @@
 <h2>⌨️ 源码运行</h2>
 <ol>
 <li>安装不低于 <code>3.12</code> 版本的 <a href="https://www.python.org/">Python</a> 解释器</li>
-<li>下载最新的源码或 <a href="https://github.com/JoeanAmier/XHS-Downloader/releases/latest">Releases</a> 发布的源码至本地</li>
+<li>下载最新的源码或 <a href="https://github.com/aland685/xiaohongshu-downloader/releases/latest">Releases</a> 发布的源码至本地</li>
 <ol><b>使用 pip 安装项目依赖</b>
 <li>运行 <code>python -m venv venv</code> 命令创建虚拟环境（可选）</li>
 <li>运行 <code>.\venv\Scripts\activate.ps1</code> 或者 <code>venv\Scripts\activate</code> 命令激活虚拟环境（可选）</li>
@@ -353,6 +357,7 @@ async def example():
     folder_mode = False  # 是否将每个作品的文件储存至单独的文件夹
     image_download = True  # 图文、图集作品文件下载开关
     video_download = True  # 视频作品文件下载开关
+    audio_download = False  # 是否从视频作品中提取 MP3 音频文件
     album_download_mode = "images"  # 图集作品下载形式：images（图片）或 video（视频）
     cover_download = False  # 作品封面下载开关
     live_download = False  # 图文动图文件下载开关
@@ -381,6 +386,7 @@ async def example():
         folder_mode=folder_mode,
         image_download=image_download,
         video_download=video_download,
+        audio_download=audio_download,
         album_download_mode=album_download_mode,
         cover_download=cover_download,
         live_download=live_download,
@@ -525,6 +531,12 @@ async def example():
 <td align="center">video_download</td>
 <td align="center">bool</td>
 <td align="center">视频作品文件下载开关</td>
+<td align="center">true</td>
+</tr>
+<tr>
+<td align="center">audio_download</td>
+<td align="center">bool</td>
+<td align="center">是否从视频作品中提取 MP3 音频文件，需同时开启 <code>video_download</code>；提取后保留原视频文件</td>
 <td align="center">true</td>
 </tr>
 <tr>

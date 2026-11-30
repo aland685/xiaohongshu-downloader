@@ -27,6 +27,11 @@ class Settings:
         "image_format": "JPEG",  # 图文作品格式
         "image_download": True,  # 是否下载图文
         "video_download": True,  # 是否下载视频
+        "audio_download": True,  # 是否提取视频音频
+        "media_split": True,  # 是否按视频/音频/图文分文件夹
+        "video_folder": "视频",  # 视频文件子文件夹
+        "audio_folder": "音频",  # 音频文件子文件夹
+        "image_folder": "图文",  # 图片文件子文件夹
         "album_download_mode": "images",  # 图集作品下载形式
         "cover_download": False,  # 是否下载作品封面
         "live_download": False,  # 是否下载动图
@@ -39,6 +44,9 @@ class Settings:
         "script_server": False,  # 是否启用脚本服务器
         "note_format": "",  # 作品信息格式(txt/md/all)
         "disclaimer_accepted": False,  # 是否已同意免责声明
+        "config_version": 2,  # 配置文件版本
+        "last_update_check": "",  # 上次检查更新时间
+        "skipped_version": "",  # 用户选择稍后的版本
     }
     # 根据操作系统设置编码格式
     encode = "UTF-8-SIG" if system() == "Windows" else "UTF-8"
@@ -81,9 +89,31 @@ class Settings:
             dict: 默认设置参数字典
         """
         # 创建新的设置文件
+        data = dict(self.default)
+        self.apply_install_defaults(data)
         with self.path.open("w", encoding=self.encode) as f:
-            dump(self.default, f, indent=4, ensure_ascii=False)
-            return self.default
+            dump(data, f, indent=4, ensure_ascii=False)
+        return data
+
+    @staticmethod
+    def apply_install_defaults(data: dict) -> None:
+        """首次运行时应用安装器选择的下载目录（仅 Windows）。"""
+
+        if system() != "Windows":
+            return
+        try:
+            from winreg import HKEY_CURRENT_USER, OpenKey, QueryValueEx
+
+            with OpenKey(HKEY_CURRENT_USER, r"Software\小红书下载器") as key:
+                root, _ = QueryValueEx(key, "DownloadRoot")
+        except OSError:
+            return
+        root_path = Path(str(root))
+        if not root_path.name:
+            return
+        data["work_path"] = str(root_path.parent)
+        data["folder_name"] = root_path.name
+        data["media_split"] = True
 
     def update(self, data: dict):
         """更新设置文件内容
@@ -108,11 +138,20 @@ class Settings:
             dict: 经过兼容性检查后的设置参数字典
         """
         # 兼容性检查: 确保所有默认配置都存在
+        try:
+            version = int(data.get("config_version", 0))
+        except (TypeError, ValueError):
+            version = 0
         update = False
         for i, j in self.default.items():
             if i not in data:
                 data[i] = j
                 update = True
+        if version < 2:
+            # 旧配置一次性把音频提取默认改为开启；之后用户手动关闭仍然有效。
+            data["audio_download"] = True
+            data["config_version"] = 2
+            update = True
         if update:
             self.update(data)
         return data

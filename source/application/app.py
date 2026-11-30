@@ -10,7 +10,6 @@ from asyncio import (
 )
 from contextlib import suppress
 from datetime import datetime
-from re import compile
 from textwrap import dedent
 from types import SimpleNamespace
 from typing import Annotated, Awaitable, Callable
@@ -33,11 +32,13 @@ from ..expansion import (
 )
 from ..module import (
     __VERSION__,
+    APP_NAME,
     ERROR,
     IMPERSONATE,
     INFO,
     MASTER,
     REPOSITORY,
+    RULES,
     VERSION_BETA,
     VERSION_MAJOR,
     VERSION_MINOR,
@@ -114,17 +115,6 @@ class XHS:
     VERSION_MAJOR = VERSION_MAJOR
     VERSION_MINOR = VERSION_MINOR
     VERSION_BETA = VERSION_BETA
-    LINK_XHS = compile(r"(?:https?://)?www\.xiaohongshu\.com/explore/\S+")
-    USER = compile(
-        r"(?:https?://)?www\.(?:xiaohongshu|rednote)\.com/user/profile/[a-z0-9]+/\S+"
-    )
-    SHARE = compile(
-        r"(?:https?://)?www\.(?:xiaohongshu|rednote)\.com/discovery/item/\S+"
-    )
-    SHORT = compile(
-        r"(?:https?://)?xhslink\.(?:com|cn)/[^\s\"<>\\^`{|}，。；！？、【】《》]+"
-    )
-    ID = compile(r"(?:explore|item|user/profile/[a-z0-9]+)/(\S+)?\?")
     __INSTANCE = None
     CLEANER = Cleaner()
 
@@ -165,9 +155,15 @@ class XHS:
         script_host="0.0.0.0",
         script_port=5558,
         album_download_mode="images",
+        audio_download=True,
+        media_split=True,
+        video_folder="视频",
+        audio_folder="音频",
+        image_folder="图文",
         **kwargs,
     ):
         switch_language(language)
+        RULES.load_cache()
         self.print = Print()
         self.manager = Manager(
             VOLUME,
@@ -199,6 +195,11 @@ class XHS:
             self.CLEANER,
             self.print,
             album_download_mode=album_download_mode,
+            audio_download=audio_download,
+            media_split=media_split,
+            video_folder=video_folder,
+            audio_folder=audio_folder,
+            image_folder=image_folder,
         )
         self.mapping_data = mapping_data or {}
         self.map_recorder = MapRecorder(
@@ -261,7 +262,14 @@ class XHS:
             f"{container['作者ID']}_{self.CLEANER.filter_name(container['作者昵称'])}"
         )
         filename = self.__naming_rules(container)
-        path = self.downloader.generate_path(nickname, filename)
+        download_type = self.downloader.get_download_type(container["作品类型"])
+        kind = "video" if download_type == _("视频") else "image"
+        path = self.downloader.generate_path(nickname, filename, kind)
+        audio_path = (
+            self.downloader.generate_path(nickname, filename, "audio")
+            if kind == "video" and self.downloader.audio_download
+            else None
+        )
         if (u := container["下载地址"]) and download:
             i = container["作品ID"]
             result = await self.downloader.run(
@@ -275,19 +283,26 @@ class XHS:
                 container["封面地址"],
                 progress=progress_callback,
                 task_id=task_id,
+                audio_path=audio_path,
             )
             if not result:
                 count.skip += 1
+                await self.__add_record(i, container, "skipped")
             elif all(result):
                 count.success += 1
-                await self.__add_record(
-                    i,
-                )
+                await self.__add_record(i, container, "success")
             else:
                 count.fail += 1
+                await self.__add_record(i, container, "failed")
         elif not u:
             self.logging(_("提取作品文件下载地址失败"), ERROR)
             count.fail += 1
+            if download:
+                await self.__add_record(
+                    container["作品ID"],
+                    container,
+                    "failed",
+                )
         await self.note_generator.save_note_info(container, path, filename)
         await self.save_data(container)
 
@@ -307,8 +322,15 @@ class XHS:
     async def __add_record(
         self,
         id_: str,
+        container: dict,
+        status: str,
     ) -> None:
-        await self.id_recorder.add(id_)
+        await self.id_recorder.add(
+            id_,
+            title=container.get("作品标题"),
+            url=container.get("作品链接"),
+            status=status,
+        )
 
     async def extract(
         self,
@@ -319,6 +341,7 @@ class XHS:
         progress_callback: Callable[[dict], None] | None = None,
         task_id: str | None = None,
         result_callback: Callable[[dict], None] | None = None,
+        data_callback: Callable[[dict], None] | None = None,
         proxy: str | None = None,
     ) -> list[dict]:
         if not (
@@ -341,6 +364,7 @@ class XHS:
                 count=statistics,
                 progress_callback=progress_callback,
                 task_id=task_id,
+                data_callback=data_callback,
             )
             for i in urls
         ]
@@ -415,26 +439,42 @@ class XHS:
     ) -> list[str]:
         urls = []
         for i in url.split():
-            if u := self.SHORT.search(i):
+            if u := RULES.patterns["short"].search(i):
                 i = await self.html.request_url(
                     u.group(),
                     False,
                     proxy=proxy,
                 )
-            if u := self.SHARE.search(i):
+            if u := RULES.patterns["share"].search(i):
                 urls.append(u.group())
-            elif u := self.LINK_XHS.search(i):
+            elif u := RULES.patterns["link_xhs"].search(i):
                 urls.append(u.group())
-            elif u := self.USER.search(i):
+            elif u := RULES.patterns["user"].search(i):
                 urls.append(u.group())
         return urls
 
     def extract_id(self, links: list[str]) -> list[str]:
         ids = []
         for i in links:
-            if j := self.ID.search(i):
+            if j := RULES.patterns["id"].search(i):
                 ids.append(j.group(1))
         return ids
+
+    async def fetch_note_data(
+        self,
+        url: str,
+        proxy: str | None = None,
+    ) -> dict:
+        """只获取作品数据，不下载文件；用于补全历史记录标题。"""
+
+        html = await self.html.request_url_once(
+            url,
+            proxy=proxy,
+        )
+        if not html:
+            return {}
+        data = self.convert.run(html)
+        return self.explore.run(Namespace(data)) if data else {}
 
     async def _get_html_data(
         self,
@@ -494,6 +534,7 @@ class XHS:
         count: SimpleNamespace,
         progress_callback: Callable[[dict], None] | None = None,
         task_id: str | None = None,
+        data_callback: Callable[[dict], None] | None = None,
     ):
         download_type = self.downloader.get_download_type(data["作品类型"])
         if download_type == _("视频"):
@@ -504,6 +545,8 @@ class XHS:
             self.logging(_("未知的作品类型：{0}").format(id_), WARNING)
             data["下载地址"] = []
             data["动图地址"] = []
+        if data_callback:
+            data_callback(data)
         await self.update_author_nickname(
             data,
         )
@@ -529,6 +572,7 @@ class XHS:
         progress_callback: Callable[[dict], None] | None = None,
         task_id: str | None = None,
         count: SimpleNamespace | None = None,
+        data_callback: Callable[[dict], None] | None = None,
     ):
         """提取并处理一个作品；记录只在进入流程时检查一次。"""
 
@@ -545,6 +589,8 @@ class XHS:
             proxy=proxy,
         )
         if not isinstance(namespace, Namespace):
+            if download:
+                await self.id_recorder.add(id_, url=url, status="failed")
             return namespace
         if not (
             data := self._extract_data(
@@ -553,6 +599,8 @@ class XHS:
                 count,
             )
         ):
+            if download:
+                await self.id_recorder.add(id_, url=url, status="failed")
             return data
         data = await self._deal_download_tasks(
             data
@@ -566,6 +614,7 @@ class XHS:
             count=count,
             progress_callback=progress_callback,
             task_id=task_id,
+            data_callback=data_callback,
         )
         self.logging(_("作品处理完成：{0}").format(id_))
         return data
@@ -578,6 +627,7 @@ class XHS:
         progress_callback: Callable[[dict], None] | None = None,
         task_id: str | None = None,
         result_callback: Callable[[dict], None] | None = None,
+        data_callback: Callable[[dict], None] | None = None,
     ):
         if count is None:
             count = new_statistics(1)
@@ -592,6 +642,11 @@ class XHS:
                 count,
             )
         ):
+            await self.id_recorder.add(
+                id_,
+                url=f"https://www.xiaohongshu.com/explore/{id_}",
+                status="failed",
+            )
             result = data
         else:
             result = await self._deal_download_tasks(
@@ -603,6 +658,7 @@ class XHS:
                 count=count,
                 progress_callback=progress_callback,
                 task_id=task_id,
+                data_callback=data_callback,
             )
         if result_callback:
             result_callback(
@@ -784,7 +840,7 @@ class XHS:
         print(_("鉴权令牌: {}").format(generate_auth_token()))
         api = FastAPI(
             debug=self.VERSION_BETA,
-            title="XHS-Downloader",
+            title=APP_NAME,
             version=__VERSION__,
         )
         self.setup_routes(api)
@@ -882,13 +938,13 @@ class XHS:
                     return None
                 return AccessToken(
                     token=token,
-                    client_id="XHS-Downloader",
+                    client_id=APP_NAME,
                     scopes=[],
                 )
 
         print(_("鉴权令牌: {}").format(generate_auth_token()))
         mcp = FastMCP(
-            "XHS-Downloader",
+            APP_NAME,
             instructions=dedent("""
                 本服务器提供两个 MCP 接口，分别用于获取小红书作品信息数据和下载小红书作品文件，二者互不依赖，可独立调用。
                 

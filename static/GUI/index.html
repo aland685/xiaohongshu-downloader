@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light">
-    <title>XHS-Downloader</title>
+    <title>小红书下载器</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preload" as="style" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.3.0/400.css">
     <link rel="preload" as="style" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.3.0/600.css">
@@ -97,7 +97,7 @@
         <div class="brand">
             <img src="../XHS-Downloader.png" alt="" class="brand-mark">
             <div class="brand-copy">
-                <strong>XHS-Downloader</strong>
+                <strong>小红书下载器</strong>
             </div>
             <button class="icon-button sidebar-close" id="sidebarClose" type="button">
                 <svg>
@@ -118,12 +118,6 @@
                     <use href="#list"/>
                 </svg>
                 <span data-i18n="nav.queue"></span><span class="nav-badge" id="queueBadge">0</span>
-            </button>
-            <button class="nav-item" type="button" data-view="monitor">
-                <svg>
-                    <use href="#clipboard"/>
-                </svg>
-                <span data-i18n="nav.monitor"></span>
             </button>
             <button class="nav-item" type="button" data-view="history">
                 <svg>
@@ -171,6 +165,7 @@
                 <div>
                     <h1 id="viewTitle"></h1>
                 </div>
+                <div class="topbar-monitor" id="monitorGlobal" hidden><i></i><span data-i18n="monitor.active"></span></div>
             </div>
         </header>
 
@@ -214,6 +209,23 @@
                     </div>
                 </section>
 
+                <section class="surface monitor-inline" id="monitorInline">
+                    <div class="monitor-inline-copy">
+                        <strong class="monitoring-value inactive" id="monitorState"><i></i><span
+                                data-i18n="monitor.inactive"></span></strong>
+                        <span data-i18n="monitor.inline_hint"></span>
+                    </div>
+                    <div class="monitor-inline-actions">
+                        <span class="monitor-created"><span data-i18n="monitor.created"></span>
+                            <strong id="monitorCreated">0</strong></span>
+                        <button class="secondary-button" id="monitorToggleButton" type="button">
+                            <svg>
+                                <use href="#play"/>
+                            </svg>
+                            <span data-i18n="monitor.start"></span></button>
+                    </div>
+                </section>
+
                 <section class="activity-section">
                     <div class="section-heading">
                         <div><h3 data-i18n="nav.queue"></h3><span id="dashboardTaskCount"></span></div>
@@ -230,59 +242,14 @@
                 </section>
             </section>
 
-            <section class="view monitor-view" data-page="monitor">
-                <div class="metric-strip monitor-metrics">
-                    <div><span data-i18n="monitor.status"></span><strong class="monitoring-value inactive"
-                                                                         id="monitorState"><i></i><span
-                            data-i18n="monitor.inactive"></span></strong></div>
-                    <div><span data-i18n="monitor.created"></span><strong id="monitorCreated"></strong></div>
-                    <div class="monitor-action">
-                        <button class="primary-button" id="monitorToggleButton" type="button">
-                            <svg>
-                                <use href="#play"/>
-                            </svg>
-                            <span data-i18n="monitor.start"></span></button>
-                    </div>
-                </div>
-                <div class="processing-layout monitor-processing-layout">
-                    <section class="file-download-section monitor-file-download">
-                        <div class="section-heading">
-                            <div><h3 data-i18n="download.files"></h3><span></span></div>
-                        </div>
-                        <div class="surface file-download-list" id="monitorFileDownloadList">
-                            <div class="file-download-empty">
-                                <svg>
-                                    <use href="#download"/>
-                                </svg>
-                                <span data-i18n="download.empty"></span></div>
-                        </div>
-                    </section>
-                    <section class="queue-panel monitor-panel">
-                        <div class="queue-toolbar monitor-queue-toolbar">
-                            <h3 data-i18n="monitor.queue"></h3>
-                            <div class="segmented" id="monitorQueueFilters">
-                                <button class="active" type="button" data-filter="all" data-i18n="queue.all"></button>
-                                <!--
-                                <button type="button" data-filter="processing" data-i18n="queue.processing"></button>
-                                -->
-                                <button type="button" data-filter="pending" data-i18n="queue.pending"></button>
-                                <button type="button" data-filter="success" data-i18n="queue.success"></button>
-                                <button type="button" data-filter="failed" data-i18n="queue.failed"></button>
-                                <button type="button" data-filter="skipped" data-i18n="queue.skipped"></button>
-                            </div>
-                        </div>
-                        <div class="surface queue-results">
-                            <div class="queue-list monitor-queue-list" id="monitorEvents" hidden></div>
-                            <div class="empty-state monitor-queue-empty" id="monitorQueueEmpty"><span><svg><use
-                                    href="#list"/></svg></span><strong data-i18n="monitor.queue_empty"></strong></div>
-                        </div>
-                    </section>
-                </div>
-            </section>
-
             <section class="view" data-page="queue">
                 <div class="page-heading queue-heading">
                     <div class="heading-actions">
+                        <button class="secondary-button" id="retryFailed" type="button">
+                            <svg>
+                                <use href="#refresh"/>
+                            </svg>
+                            <span data-i18n="queue.retry_failed"></span></button>
                         <button class="secondary-button" id="copyTaskLinks" type="button">
                             <svg>
                                 <use href="#clipboard"/>
@@ -301,24 +268,13 @@
                     </div>
                 </div>
                 <div class="metric-strip">
+                    <div><span data-i18n="queue.processing"></span><strong id="processingMetric"></strong></div>
                     <div><span data-i18n="queue.pending"></span><strong id="pendingMetric"></strong></div>
                     <div><span data-i18n="queue.success"></span><strong id="successMetric"></strong></div>
                     <div><span data-i18n="queue.failed"></span><strong id="failedMetric"></strong></div>
                     <div><span data-i18n="queue.skipped"></span><strong id="skippedMetric"></strong></div>
                 </div>
                 <div class="processing-layout queue-processing-layout">
-                    <section class="file-download-section">
-                        <div class="section-heading">
-                            <div><h3 data-i18n="download.files"></h3><span></span></div>
-                        </div>
-                        <div class="surface file-download-list" id="fileDownloadList">
-                            <div class="file-download-empty">
-                                <svg>
-                                    <use href="#download"/>
-                                </svg>
-                                <span data-i18n="download.empty"></span></div>
-                        </div>
-                    </section>
                     <section class="queue-panel">
                         <div class="queue-toolbar">
                             <h3 data-i18n="nav.queue"></h3>
@@ -332,7 +288,14 @@
                             </div>
                         </div>
                         <div class="surface queue-results">
-                            <div class="queue-list" id="queueList" hidden></div>
+                            <div class="note-table-head queue-table-head">
+                                <span data-i18n="note.title"></span>
+                                <span data-i18n="note.id"></span>
+                                <span data-i18n="note.status"></span>
+                                <span data-i18n="note.progress"></span>
+                                <span data-i18n="note.actions"></span>
+                            </div>
+                            <div class="note-list" id="queueList" hidden></div>
                             <div class="empty-state" id="queueEmpty"><span><svg><use href="#list"/></svg></span><strong
                                     data-i18n="task.queue_empty"></strong></div>
                         </div>
@@ -366,6 +329,13 @@
                     </div>
                 </div>
                 <div class="surface history-list-wrap">
+                    <div class="note-table-head history-table-head">
+                        <span></span>
+                        <span data-i18n="note.title"></span>
+                        <span data-i18n="note.id"></span>
+                        <span data-i18n="note.status"></span>
+                        <span data-i18n="note.time"></span>
+                    </div>
                     <ul class="history-list" id="historyBody" hidden></ul>
                     <div class="table-empty" id="historyEmpty">
                         <svg>
@@ -401,12 +371,12 @@
                 <div class="page-heading settings-heading">
                     <div><h2 data-i18n="nav.settings"></h2></div>
                     <div class="heading-actions">
-                        <button class="secondary-button" id="discardSettings" type="button">
+                        <button class="secondary-button" id="discardSettings" type="button" disabled>
                             <svg>
                                 <use href="#x"/>
                             </svg>
                             <span data-i18n="settings.discard"></span></button>
-                        <button class="primary-button" id="saveSettings" type="button">
+                        <button class="primary-button" id="saveSettings" type="button" disabled>
                             <svg>
                                 <use href="#check"/>
                             </svg>
@@ -462,6 +432,16 @@
                                     <div><strong data-i18n="settings.video_download"></strong><span
                                             data-i18n="settings.video_download_help"></span></div>
                                     <label class="toggle"><input id="settingsVideoDownload" type="checkbox"><span
+                                            class="switch"></span></label></div>
+                                <div class="setting-row">
+                                    <div><strong data-i18n="settings.audio_download"></strong><span
+                                            data-i18n="settings.audio_download_help"></span></div>
+                                    <label class="toggle"><input id="settingsAudioDownload" type="checkbox"><span
+                                            class="switch"></span></label></div>
+                                <div class="setting-row">
+                                    <div><strong data-i18n="settings.media_split"></strong><span
+                                            data-i18n="settings.media_split_help"></span></div>
+                                    <label class="toggle"><input id="settingsMediaSplit" type="checkbox"><span
                                             class="switch"></span></label></div>
                                 <div class="setting-row">
                                     <div><strong data-i18n="settings.live_download"></strong><span
@@ -585,6 +565,32 @@
                                             class="switch"></span></label>
                                 </div>
                             </div>
+                            <div class="setting-rows standalone rules-setting">
+                                <div class="rules-heading">
+                                    <strong data-i18n="settings.rules"></strong>
+                                    <span data-i18n="settings.rules_help"></span>
+                                </div>
+                                <div class="rules-grid">
+                                    <div><span data-i18n="rules.version"></span><strong id="rulesVersion">-</strong></div>
+                                    <div><span data-i18n="rules.updated"></span><strong id="rulesUpdated">-</strong></div>
+                                    <div><span data-i18n="rules.source"></span><strong id="rulesSource">-</strong></div>
+                                </div>
+                                <div class="rules-footer">
+                                    <span id="rulesError"></span>
+                                    <div class="heading-actions">
+                                        <button class="secondary-button" id="checkRules" type="button">
+                                            <svg>
+                                                <use href="#refresh"/>
+                                            </svg>
+                                            <span data-i18n="rules.check"></span></button>
+                                        <button class="secondary-button danger-subtle" id="restoreRules" type="button">
+                                            <svg>
+                                                <use href="#trash"/>
+                                            </svg>
+                                            <span data-i18n="rules.restore"></span></button>
+                                    </div>
+                                </div>
+                            </div>
                         </section>
                         <section class="setting-group" id="general-settings">
                             <div class="group-heading"><h3 data-i18n="settings.general"></h3></div>
@@ -616,9 +622,9 @@
             <section class="view about-view" data-page="about">
                 <section class="about-panel">
                     <div class="about-identity">
-                        <img src="../XHS-Downloader.png" alt="XHS-Downloader">
+                        <img src="../XHS-Downloader.png" alt="小红书下载器">
                         <div class="about-copy">
-                            <h2>XHS-Downloader</h2>
+                            <h2>小红书下载器</h2>
                             <p data-i18n="about.description"></p>
                         </div>
                     </div>
@@ -635,36 +641,6 @@
                                 </svg>
                             </button>
                         </div>
-                    </div>
-                    <div class="about-community">
-                        <p class="about-support" data-i18n="about.support"></p>
-                        <section class="about-link-group">
-                            <h3 data-i18n="about.community"></h3>
-                            <button class="about-link" type="button" data-about-key="discord">
-                                <span data-i18n="about.invite_link"></span>
-                                <strong>-</strong>
-                                <svg>
-                                    <use href="#external"/>
-                                </svg>
-                            </button>
-                        </section>
-                        <section class="about-link-group">
-                            <h3 data-i18n="about.other_projects"></h3>
-                            <button class="about-link" type="button" data-about-key="tk">
-                                <span data-i18n="about.project_tk"></span>
-                                <strong>-</strong>
-                                <svg>
-                                    <use href="#external"/>
-                                </svg>
-                            </button>
-                            <button class="about-link" type="button" data-about-key="ks">
-                                <span data-i18n="about.project_ks"></span>
-                                <strong>-</strong>
-                                <svg>
-                                    <use href="#external"/>
-                                </svg>
-                            </button>
-                        </section>
                     </div>
                     <div class="about-actions">
                         <div class="about-update-result" id="aboutUpdateResult" hidden>
@@ -729,6 +705,30 @@
             <span data-i18n="modal.confirm_delete"></span></button>
     </div>
 </dialog>
+
+<dialog class="modal compact-modal" id="updateModal">
+    <div class="modal-head">
+        <div><strong id="updateModalTitle"></strong></div>
+        <button class="icon-button" type="button" data-close-modal>
+            <svg>
+                <use href="#x"/>
+            </svg>
+        </button>
+    </div>
+    <div class="modal-body">
+        <p id="updateModalMessage"></p>
+    </div>
+    <div class="modal-footer">
+        <button class="secondary-button" type="button" id="updateLater" data-i18n="update.later"></button>
+        <button class="primary-button" type="button" id="updateDownload">
+            <svg>
+                <use href="#external"/>
+            </svg>
+            <span data-i18n="update.download"></span></button>
+    </div>
+</dialog>
+
+<div class="context-menu" id="contextMenu" role="menu" hidden></div>
 
 <script src="./app.js"></script>
 </body>

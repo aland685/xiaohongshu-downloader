@@ -1,24 +1,76 @@
+import os
+import shutil
 import sys
 from pathlib import Path
 
 VERSION_MAJOR = 2
 VERSION_MINOR = 9
-VERSION_BETA = True
-__VERSION__ = f"{VERSION_MAJOR}.{VERSION_MINOR}.{'beta' if VERSION_BETA else 'stable'}"
-ROOT: Path = (
+VERSION_PATCH = 1
+VERSION_BETA = False
+__VERSION__ = (
+    f"{VERSION_MAJOR}.{VERSION_MINOR}.{VERSION_PATCH}"
+    f"{'-beta' if VERSION_BETA else ''}"
+)
+FROZEN = bool(getattr(sys, "frozen", False))
+APP_ROOT: Path = (
     Path(sys.executable).resolve().parent
-    if getattr(sys, "frozen", False)
+    if FROZEN
     else Path(__file__).resolve().parent.parent.parent
 )
-VOLUME: Path = ROOT / "Volume"
-VOLUME.mkdir(exist_ok=True)
-PROJECT = f"XHS-Downloader V{VERSION_MAJOR}.{VERSION_MINOR} {
-    'Beta' if VERSION_BETA else 'Stable'
-}"
+ROOT: Path = APP_ROOT
+APP_NAME = "小红书下载器"
 
-REPOSITORY = "https://github.com/JoeanAmier/XHS-Downloader"
+
+def _data_root() -> Path:
+    """安装版使用用户数据目录，便携版继续使用 exe 旁的 Volume。"""
+
+    override = os.environ.get("XHS_DATA_DIR")
+    if override:
+        return Path(override)
+    if not FROZEN or APP_ROOT.joinpath("portable.flag").exists():
+        return APP_ROOT.joinpath("Volume")
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or (
+            Path.home().joinpath("AppData", "Local")
+        )
+    elif sys.platform == "darwin":
+        base = Path.home().joinpath("Library", "Application Support")
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or Path.home().joinpath(
+            ".local", "share"
+        )
+    return Path(base).joinpath(APP_NAME)
+
+
+DATA_ROOT: Path = _data_root()
+VOLUME: Path = DATA_ROOT
+VOLUME.mkdir(parents=True, exist_ok=True)
+
+
+def _migrate_legacy_volume() -> None:
+    old = APP_ROOT.joinpath("Volume")
+    if old == VOLUME or not old.is_dir():
+        return
+    for name in ("settings.json", "ExploreID.db", "MappingData.db", "rules.json"):
+        source = old.joinpath(name)
+        target = VOLUME.joinpath(name)
+        if source.is_file() and not target.exists():
+            try:
+                shutil.copy2(source, target)
+            except OSError:
+                pass
+
+
+_migrate_legacy_volume()
+
+PROJECT = f"{APP_NAME} V{__VERSION__}"
+
+REPOSITORY = "https://github.com/aland685/xiaohongshu-downloader"
 LICENCE = "GNU General Public License v3.0"
-RELEASES = "https://github.com/JoeanAmier/XHS-Downloader/releases/latest"
+RELEASES = os.environ.get(
+    "XHS_RELEASES_URL",
+    "https://github.com/aland685/xiaohongshu-downloader/releases/latest",
+)
 
 USERSCRIPT = "https://raw.githubusercontent.com/JoeanAmier/XHS-Downloader/master/static/XHS-Downloader.js"
 

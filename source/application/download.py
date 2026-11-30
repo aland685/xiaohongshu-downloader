@@ -1,4 +1,4 @@
-from asyncio import Semaphore, gather
+from asyncio import Semaphore, gather, to_thread
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -13,11 +13,13 @@ from ..module import (
     FILE_SIGNATURES,
     FILE_SIGNATURES_LENGTH,
     MAX_WORKERS,
+    WARNING,
     logging,
     # sleep_time,
 )
 from ..module import retry as re_download
 from ..translation import _
+from .audio import Audio
 
 if TYPE_CHECKING:
     from curl_cffi.requests import AsyncSession
@@ -30,6 +32,17 @@ __all__ = ["Download"]
 class Download:
     SEMAPHORE = Semaphore(MAX_WORKERS)
     WRITE_BUFFER_SIZE = 1024 * 1024 * 100
+    VIDEO_SUFFIXES = {
+        "mp4",
+        "m4v",
+        "mov",
+        "mkv",
+        "flv",
+        "avi",
+        "mpg",
+        "webm",
+        "ts",
+    }
     CONTENT_TYPE_MAP = {
         "image/png": "png",
         "image/jpeg": "jpeg",
@@ -65,6 +78,11 @@ class Download:
         )
         self.image_download = manager.image_download
         self.video_download = manager.video_download
+        self.audio_download = manager.audio_download
+        self.media_split = manager.media_split
+        self.video_folder = manager.video_folder
+        self.audio_folder = manager.audio_folder
+        self.image_folder = manager.image_folder
         self.album_download_mode = manager.album_download_mode
         self.cover_download = manager.cover_download
         self.live_download = manager.live_download
@@ -88,6 +106,7 @@ class Download:
         cover: str | None = None,
         progress: Callable[[dict], None] | None = None,
         task_id: str | None = None,
+        audio_path: Path | None = None,
     ) -> list[Any]:
         download_type = self.get_download_type(type_)
         if download_type == _("视频"):
@@ -116,14 +135,26 @@ class Download:
             for url, name, format_ in tasks
         ]
         tasks = await gather(*tasks)
+        if download_type == _("视频"):
+            await self.__extract_audio(path, filename, mtime, audio_path)
         return tasks
 
-    def generate_path(self, nickname: str, filename: str):
+    def generate_path(self, nickname: str, filename: str, kind: str = "image"):
+        base = self.folder
+        if self.media_split:
+            base = base.joinpath(
+                {
+                    "video": self.video_folder,
+                    "audio": self.audio_folder,
+                    "image": self.image_folder,
+                }.get(kind, self.image_folder)
+            )
+            base.mkdir(exist_ok=True)
         if self.author_archive:
-            folder = self.folder.joinpath(nickname)
+            folder = base.joinpath(nickname)
             folder.mkdir(exist_ok=True)
         else:
-            folder = self.folder
+            folder = base
         path = self.manager.archive(folder, filename, self.folder_mode)
         path.mkdir(exist_ok=True)
         return path
@@ -143,6 +174,58 @@ class Download:
         ):
             return []
         return [(urls[0], name, self.video_format)]
+
+    async def __extract_audio(
+        self,
+        path: Path,
+        name: str,
+        mtime: int,
+        audio_path: Path | None = None,
+    ) -> None:
+        """视频作品下载完成后，从视频文件中提取 MP3 音频文件。"""
+        if not self.audio_download:
+            return
+        if not self.video_download:
+            logging(self.print, _("视频作品下载功能已关闭，跳过提取音频"))
+            return
+        target = (audio_path or path).joinpath(f"{name}.{Audio.FORMAT}")
+        if target.exists():
+            logging(
+                self.print,
+                _("音频文件 {0} 已存在，跳过提取").format(target.name),
+            )
+            return
+        if not (source := self.__find_video(path, name)):
+            logging(
+                self.print,
+                _("未找到视频文件 {0}，跳过提取音频").format(name),
+                WARNING,
+            )
+            return
+        logging(self.print, _("开始提取音频：{0}").format(source.name))
+        try:
+            await to_thread(Audio.extract, source, target)
+        except Exception as error:
+            self.manager.delete(target)
+            logging(
+                self.print,
+                _("音频提取失败，错误信息：{0}").format(repr(error)),
+                ERROR,
+            )
+            return
+        if self.write_mtime and mtime:
+            self.manager.update_mtime(target.resolve(), mtime)
+        logging(self.print, _("音频 {0} 提取成功").format(target.name))
+
+    def __find_video(
+        self,
+        path: Path,
+        name: str,
+    ) -> Path | None:
+        for file in path.glob(f"{name}.*"):
+            if file.suffix.lower().lstrip(".") in self.VIDEO_SUFFIXES:
+                return file
+        return None
 
     def __ready_download_cover(
         self,

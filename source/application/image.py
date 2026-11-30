@@ -1,5 +1,6 @@
 from source.expansion import Namespace
 
+from ..module import RULES
 from .request import Html
 
 __all__ = ["Image"]
@@ -8,14 +9,16 @@ __all__ = ["Image"]
 class Image:
     @classmethod
     def get_image_link(cls, data: Namespace, format_: str) -> tuple[list, list]:
-        images = data.safe_extract("imageList", [])
+        images = data.safe_extract(RULES.path("image_list"), [])
         live_link = cls._get_live_link(images)
         for extractor in (
-            lambda i: Namespace.object_extract(i, "fileId"),
+            lambda i: Namespace.object_extract(i, RULES.path("image_file_id")),
             lambda i: cls._extract_image_token(
-                Namespace.object_extract(i, "urlDefault")
+                Namespace.object_extract(i, RULES.path("image_url_default"))
             ),
-            lambda i: cls._extract_image_token(Namespace.object_extract(i, "urlPre")),
+            lambda i: cls._extract_image_token(
+                Namespace.object_extract(i, RULES.path("image_url_pre"))
+            ),
         ):
             token_list = [extractor(i) for i in images]
             if any(token_list):
@@ -42,14 +45,14 @@ class Image:
 
     @staticmethod
     def _generate_auto_link(token: str) -> str:
-        return f"https://sns-img-bd.xhscdn.com/{token}"
+        return f"{RULES.hosts['image']}/{token}"
 
     @staticmethod
     def _generate_fixed_link(
         token: str,
         format_: str,
     ) -> str:
-        return f"https://ci.xiaohongshu.com/{token}?imageView2/format/{format_}"
+        return f"{RULES.hosts['image_fixed']}/{token}?imageView2/format/{format_}"
 
     @staticmethod
     def _extract_image_token(url: str) -> str:
@@ -60,7 +63,9 @@ class Image:
         result = []
         for item in items:
             url = None
-            stream = Namespace.object_extract(item, "stream", {})
+            stream = Namespace.object_extract(
+                item, RULES.path("image_live_stream"), {}
+            )
             for key in vars(stream):
                 url = Namespace.object_extract(
                     stream, f"{key}[0].backupUrls[0]"

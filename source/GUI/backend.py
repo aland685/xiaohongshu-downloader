@@ -5,12 +5,13 @@ import sys
 from asyncio import CancelledError
 from collections import deque
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from re import search
 from subprocess import DEVNULL, Popen
 from threading import Event, Thread
+from time import monotonic
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -24,9 +25,11 @@ from ..module import (
     LICENCE,
     RELEASES,
     REPOSITORY,
+    RULES,
     VERSION_BETA,
     VERSION_MAJOR,
     VERSION_MINOR,
+    VERSION_PATCH,
     VOLUME,
     Settings,
     compare_versions,
@@ -42,9 +45,7 @@ from .ui_strings import (
 HISTORY_PAGE_SIZE = 100
 ABOUT_URLS = {
     "repository": REPOSITORY,
-    "discord": "https://discord.com/invite/ZYtmgKud9Y",
-    "tk": "https://github.com/JoeanAmier/TikTokDownloader",
-    "ks": "https://github.com/JoeanAmier/KS-Downloader",
+    "releases": RELEASES,
 }
 
 
@@ -63,31 +64,32 @@ def build_update_result(release_url: str) -> dict[str, Any]:
     """根据 GitHub 重定向后的发布页 URL 构造界面可直接展示的更新结果。"""
 
     tag = release_url.rstrip("/").split("/")[-1]
-    match = search(r"(?<!\d)(\d+)\.(\d+)(?!\d)", tag)
+    match = search(r"(?<!\d)(\d+)\.(\d+)(?:\.(\d+))?(?!\d)", tag)
     if not match:
         return {
             "status": "error",
             "message": _("无法解析版本号：{0}").format(tag),
         }
 
-    target = tuple(map(int, match.groups()))
-    current = (VERSION_MAJOR, VERSION_MINOR)
-    latest_version = f"{target[0]}.{target[1]}"
-    current_version = f"{VERSION_MAJOR}.{VERSION_MINOR}"
+    target = (
+        int(match.group(1)),
+        int(match.group(2)),
+        int(match.group(3) or 0),
+    )
+    current = (VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH)
+    latest_version = ".".join(map(str, target))
+    current_version = ".".join(map(str, current))
     if VERSION_BETA:
         current_version += " Beta"
 
     match compare_versions(
-        f"{current[0]}.{current[1]}",
+        ".".join(map(str, current)),
         latest_version,
         VERSION_BETA,
     ):
         case 4:
             kind = "update_available"
-            title = _("检测到新版本：{0}.{1}").format(
-                target[0],
-                target[1],
-            )
+            title = _("检测到新版本：{0}").format(latest_version)
             message = _("当前版本为 {0}").format(current_version)
         case 3:
             kind = "stable_available"
@@ -116,6 +118,8 @@ def build_update_result(release_url: str) -> dict[str, Any]:
         "kind": kind,
         "title": title,
         "message": message,
+        "version": latest_version,
+        "url": release_url,
     }
 
 
@@ -130,16 +134,25 @@ class TaskState:
     script_data: dict[str, Any] | None = None
     index: list | tuple | None = None
     display_text: str | None = None
+    note_id: str = ""
+    title: str | None = None
+    note_type: str | None = None
+    progress: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         """转换为可通过 PyWebView 序列化给 JavaScript 的普通字典。"""
 
+        note_id = self.note_id or self.display_text or ""
         return {
             "task_id": self.task_id,
             "url": self.url,
-            "display_text": self.display_text or self.url,
+            "title": self.title or "",
+            "note_id": note_id,
+            "display_text": self.title or note_id or self.url,
+            "note_type": self.note_type or "",
             "source": self.source,
             "state": self.state,
+            "progress": self.progress,
         }
 
 
@@ -178,9 +191,14 @@ class GuiBackend:
         self.xhs: XHS | None = None
         self.task_queue: asyncio.Queue[str] | None = None
         self.worker: asyncio.Task | None = None
+        self.title_queue: asyncio.Queue[tuple[str, str]] | None = None
+        self.title_worker: asyncio.Task | None = None
+        self.title_pending: set[str] = set()
         self.monitor_task: asyncio.Task | None = None
+        self.rules_reload_pending = False
         self.tasks: dict[str, TaskState] = {}
         self.files: dict[str, dict[str, Any]] = {}
+        self.progress_samples: dict[str, tuple[float, int, float]] = {}
         self.history_revision = 0
         self.logs: deque[dict[str, str]] = deque(maxlen=300)
         self.monitor: dict[str, Any] = {
@@ -241,8 +259,10 @@ class GuiBackend:
         if self.xhs:
             return
         self.task_queue = asyncio.Queue()
+        self.title_queue = asyncio.Queue()
         await self._create_xhs()
         self.worker = asyncio.create_task(self._worker_loop())
+        self.title_worker = asyncio.create_task(self._title_loop())
 
     async def _create_xhs(self) -> None:
         """按当前配置创建 XHS 实例，并把核心日志导向 GUI。"""
@@ -284,6 +304,12 @@ class GuiBackend:
             with suppress(CancelledError):
                 await self.worker
             self.worker = None
+        if self.title_worker:
+            self.title_worker.cancel()
+            with suppress(CancelledError):
+                await self.title_worker
+            self.title_worker = None
+        self.title_pending.clear()
         await self._close_xhs()
 
     def call(self, coroutine):
@@ -327,18 +353,39 @@ class GuiBackend:
         links = await self.xhs.extract_links(content)
         if index:
             links = links[:1]
+        active = {
+            task.note_id
+            for task in self.tasks.values()
+            if task.note_id and task.state in {"pending", "processing"}
+        }
         ids = []
         for link in links:
+            note_id = self.xhs.extract_link_id(link)
+            if note_id and note_id in active:
+                self.add_log(_("作品 {0} 已在任务队列中").format(note_id), "info")
+                continue
+            title = None
+            if note_id:
+                try:
+                    record = await self.xhs.id_recorder.get(note_id)
+                except Exception:
+                    record = None
+                if record:
+                    title = record[1] or None
             task_id = uuid4().hex
             self.tasks[task_id] = TaskState(
                 task_id,
                 link,
                 source=source,
                 index=index,
-                display_text=task_display_id(link),
+                display_text=note_id or task_display_id(link),
+                note_id=note_id,
+                title=title,
             )
             self.task_queue.put_nowait(task_id)
             ids.append(task_id)
+            if note_id:
+                active.add(note_id)
         return ids
 
     async def create_tasks(
@@ -361,12 +408,15 @@ class GuiBackend:
         if not self.task_queue:
             return None
         task_id = uuid4().hex
+        note_id = str(data.get("noteId") or "")
         task = TaskState(
             task_id,
             "",
             script_data=data,
             index=index,
-            display_text=data.get("noteId", ""),
+            display_text=note_id,
+            note_id=note_id,
+            title=data.get("title") or data.get("displayTitle") or None,
         )
         self.tasks[task_id] = task
         self.task_queue.put_nowait(task_id)
@@ -383,6 +433,69 @@ class GuiBackend:
                     await self._process_task(task)
             finally:
                 self.task_queue.task_done()
+                if self.rules_reload_pending:
+                    self.rules_reload_pending = False
+                    await self._close_xhs()
+                    await self._create_xhs()
+
+    async def _title_loop(self) -> None:
+        """串行补全历史记录中缺失的作品标题。"""
+
+        while True:
+            note_id, url = await self.title_queue.get()
+            try:
+                await self._resolve_title(note_id, url)
+            except Exception as error:
+                self.add_log(
+                    f"{_('标题解析失败')}：{note_id} {error}",
+                    "warning",
+                )
+            finally:
+                self.title_pending.discard(note_id)
+                self.title_queue.task_done()
+                await asyncio.sleep(1)
+
+    def schedule_title_resolution(self, rows: list[tuple]) -> None:
+        """把待补全标题的记录放入后台队列。"""
+
+        if not self.title_queue:
+            return
+        for note_id, url in rows:
+            if not note_id or note_id in self.title_pending:
+                continue
+            self.title_pending.add(note_id)
+            self.title_queue.put_nowait((note_id, url or ""))
+
+    async def _resolve_title(self, note_id: str, url: str) -> None:
+        if not self.xhs:
+            return
+        candidates = [url] if url else []
+        candidates.append(f"https://www.xiaohongshu.com/explore/{note_id}")
+        candidates.append(f"https://www.rednote.com/discovery/item/{note_id}")
+        for candidate in dict.fromkeys(item for item in candidates if item):
+            try:
+                data = await self.xhs.fetch_note_data(candidate)
+            except Exception as error:
+                self.add_log(
+                    f"{_('标题解析失败')}：{note_id} {error}",
+                    "warning",
+                )
+                continue
+            if title := (data or {}).get("作品标题"):
+                await self.xhs.id_recorder.set_title(
+                    note_id,
+                    str(title),
+                    url=candidate,
+                )
+                self.history_revision += 1
+                return
+        await self.xhs.id_recorder.set_title(
+            note_id,
+            None,
+            url=url,
+            status="failed",
+        )
+        self.history_revision += 1
 
     async def _process_task(self, task: TaskState) -> None:
         """执行单个作品的跳过判断、提取和下载，并更新最终状态。"""
@@ -397,6 +510,9 @@ class GuiBackend:
             def capture_statistics(value: dict[str, Any]) -> None:
                 statistics.update(value)
 
+            def capture_data(value: dict[str, Any]) -> None:
+                self.update_task_data(task, value)
+
             if task.script_data is None:
                 await self.xhs.extract(
                     task.url,
@@ -406,6 +522,7 @@ class GuiBackend:
                     progress_callback=self.on_file_progress,
                     task_id=task.task_id,
                     result_callback=capture_statistics,
+                    data_callback=capture_data,
                 )
             else:
                 await self.xhs.deal_script_tasks(
@@ -414,6 +531,7 @@ class GuiBackend:
                     progress_callback=self.on_file_progress,
                     task_id=task.task_id,
                     result_callback=capture_statistics,
+                    data_callback=capture_data,
                 )
             if statistics.get("success", 0):
                 task.state = "success"
@@ -430,6 +548,29 @@ class GuiBackend:
         except Exception as error:
             task.state = "failed"
             self.add_log(str(error), "error")
+            if self.xhs and self.xhs.manager.download_record:
+                try:
+                    await self.xhs.id_recorder.add(
+                        task.note_id or task_display_id(task.url),
+                        title=task.title,
+                        url=task.url,
+                        status="failed",
+                    )
+                except Exception:
+                    pass
+
+    @staticmethod
+    def update_task_data(task: TaskState, data: dict[str, Any]) -> None:
+        """作品数据解析完成后，把标题、ID 和类型实时回填到任务行。"""
+
+        if title := data.get("作品标题"):
+            task.title = str(title)
+        if note_id := data.get("作品ID"):
+            task.note_id = str(note_id)
+        if not task.url and (url := data.get("作品链接")):
+            task.url = str(url)
+        if note_type := data.get("作品类型"):
+            task.note_type = str(note_type)
 
     def on_file_progress(self, event: dict[str, Any]) -> None:
         """接收下载器的实时文件事件，按“任务 ID + 文件名”更新进度。"""
@@ -452,6 +593,57 @@ class GuiBackend:
                 "state": event.get("state", "downloading"),
             }
         )
+        self.update_task_progress(task_id)
+
+    def update_task_progress(self, task_id: str) -> None:
+        """把单个任务的多个文件进度聚合为界面使用的总进度。"""
+
+        task = self.tasks.get(task_id)
+        if not task:
+            return
+        files = [
+            item for item in self.files.values() if item.get("task_id") == task_id
+        ]
+        if not files:
+            task.progress = {}
+            self.progress_samples.pop(task_id, None)
+            return
+        completed = sum(
+            max(0, int(item.get("completed_bytes") or 0)) for item in files
+        )
+        totals = [
+            int(item["total_bytes"])
+            for item in files
+            if item.get("total_bytes")
+        ]
+        total = sum(totals) if totals and len(totals) == len(files) else None
+        completed_files = sum(
+            1 for item in files if item.get("state") == "completed"
+        )
+        percent = (
+            round(min(100.0, completed / total * 100), 1) if total else None
+        )
+        now = monotonic()
+        previous = self.progress_samples.get(task_id)
+        speed = previous[2] if previous else 0.0
+        if previous and now - previous[0] >= 0.5:
+            instant = max(0, completed - previous[1]) / (now - previous[0])
+            speed = speed * 0.7 + instant * 0.3 if speed else instant
+            self.progress_samples[task_id] = (now, completed, speed)
+        elif not previous:
+            self.progress_samples[task_id] = (now, completed, 0.0)
+        if total and completed >= total:
+            speed = 0.0
+        eta = int((total - completed) / speed) if total and speed > 0 else None
+        task.progress = {
+            "completed_bytes": completed,
+            "total_bytes": total,
+            "percent": percent,
+            "file_count": len(files),
+            "completed_files": completed_files,
+            "speed": round(speed, 1),
+            "eta": eta,
+        }
 
     def cancel_task_files(self, task_id: str) -> None:
         """任务被取消或终止时，把仍在下载的文件标记为 cancelled。"""
@@ -459,6 +651,7 @@ class GuiBackend:
         for item in self.files.values():
             if item.get("task_id") == task_id and item.get("state") == "downloading":
                 item["state"] = "cancelled"
+        self.update_task_progress(task_id)
 
     async def cancel_task(self, task_id: str) -> bool:
         """只允许取消尚未开始的 pending 任务，processing 任务不会被中断。"""
@@ -469,15 +662,42 @@ class GuiBackend:
         task.state = "cancelled"
         return True
 
+    async def retry_task(self, task_id: str) -> bool:
+        """把单个失败任务重新放回队列。"""
+
+        task = self.tasks.get(task_id)
+        if not task or task.state != "failed" or not self.task_queue:
+            return False
+        if not (task.url or task.script_data):
+            return False
+        task.state = "pending"
+        task.progress = {}
+        self.progress_samples.pop(task.task_id, None)
+        for file_id, item in list(self.files.items()):
+            if item.get("task_id") == task.task_id:
+                self.files.pop(file_id, None)
+        self.task_queue.put_nowait(task.task_id)
+        return True
+
+    async def retry_tasks(self, states: list[str] | None = None) -> int:
+        """把失败任务重新放回队列；作品标题和原地址保持不变。"""
+
+        allowed = set(states or ["failed"])
+        retried = 0
+        for task in list(self.tasks.values()):
+            if task.state in allowed and await self.retry_task(task.task_id):
+                retried += 1
+        return retried
+
     async def clear_finished(self) -> int:
         """移除已结束任务及其文件快照，并返回移除数量。"""
-
         finished = {"success", "failed", "skipped", "cancelled"}
         removed = [
             task_id for task_id, task in self.tasks.items() if task.state in finished
         ]
         for task_id in removed:
             self.tasks.pop(task_id, None)
+            self.progress_samples.pop(task_id, None)
         for file_id, item in list(self.files.items()):
             if item.get("task_id") in removed:
                 self.files.pop(file_id, None)
@@ -555,6 +775,12 @@ class GuiBackend:
         await asyncio.to_thread(copy, "\n".join(links))
         return len(links)
 
+    async def copy_text(self, text: str) -> bool:
+        """把指定文本写入系统剪贴板，供右键菜单复制作品地址。"""
+
+        await asyncio.to_thread(copy, str(text or "")[:10000])
+        return True
+
     async def get_history_page(self, query: str = "", page: int = 1) -> dict[str, Any]:
         """从数据库查询指定页的作品 ID；搜索在数据库端执行而非前端过滤。"""
 
@@ -579,11 +805,32 @@ class GuiBackend:
         total = await recorder.count(query)
         page_count = (total + HISTORY_PAGE_SIZE - 1) // HISTORY_PAGE_SIZE
         current_page = min(requested_page, page_count) if page_count else 0
-        items = await recorder.page(
+        rows = await recorder.page(
             query,
             HISTORY_PAGE_SIZE,
             (current_page - 1) * HISTORY_PAGE_SIZE if current_page else 0,
         )
+        items = [
+            {
+                "id": row[0],
+                "title": row[1] or "",
+                "url": row[2] or "",
+                "status": row[3] or "success",
+                "updated_at": row[4] or "",
+                "title_status": row[5] or ("ok" if row[1] else "pending"),
+            }
+            for row in rows
+        ]
+        if self.title_queue:
+            pending = [
+                (row[0], row[2] or "")
+                for row in sorted(
+                    rows,
+                    key=lambda row: 0 if (row[3] or "success") == "success" else 1,
+                )
+                if not row[1] and (row[5] or "pending") != "failed"
+            ]
+            self.schedule_title_resolution(pending)
         return {
             "enabled": True,
             "items": items,
@@ -609,6 +856,91 @@ class GuiBackend:
                 self.history_revision += 1
                 self.add_log(_("删除下载记录成功"), "info")
         return await self.get_history_page(query, page)
+
+    async def check_rules(self) -> dict[str, Any]:
+        """手动检查并应用规则热修；不做后台自动检查。"""
+
+        if not self.xhs:
+            return {
+                "ok": False,
+                "error": _("下载器尚未初始化"),
+                "rules": RULES.info(),
+            }
+        try:
+            response = await self.xhs.manager.request_client.get(
+                RULES.url,
+                timeout=15,
+                allow_redirects=True,
+            )
+            response.raise_for_status()
+            content = response.content
+            if len(content) > RULES.MAX_SIZE:
+                raise ValueError(_("规则文件超过大小限制"))
+            RULES.apply(response.json(), source="remote", save=True)
+            applied = await self._reload_for_rules()
+            if applied:
+                RULES.source = "remote"
+            self.add_log(
+                _("规则已更新：{0}").format(RULES.version),
+                "success",
+            )
+            return {
+                "ok": True,
+                "applied": applied,
+                "rules": RULES.info(),
+            }
+        except Exception as error:
+            RULES.last_error = str(error)
+            self.add_log(
+                _("规则检查失败：{0}").format(error),
+                "warning",
+            )
+            return {
+                "ok": False,
+                "error": str(error),
+                "rules": RULES.info(),
+            }
+
+    async def restore_rules(self) -> dict[str, Any]:
+        """恢复内置规则并删除本地缓存。"""
+
+        RULES.restore_builtin(save=True)
+        applied = await self._reload_for_rules()
+        self.add_log(_("已恢复内置规则"), "success")
+        return {
+            "ok": True,
+            "applied": applied,
+            "rules": RULES.info(),
+        }
+
+    async def _reload_for_rules(self) -> bool:
+        """队列空闲时立即重建下载器；繁忙时等当前任务结束。"""
+
+        if any(task.state == "processing" for task in self.tasks.values()):
+            self.rules_reload_pending = True
+            return False
+        await self._close_xhs()
+        await self._create_xhs()
+        return True
+
+    async def record_update_check(
+        self,
+        version: str = "",
+        skipped: bool = False,
+    ) -> None:
+        """记录更新检查时间；用户选择稍后时记录跳过的版本。"""
+
+        self.settings["last_update_check"] = now_text()
+        if skipped and version:
+            self.settings["skipped_version"] = str(version)
+        self.settings_manager.update(self.settings)
+
+    async def open_update_url(self, url: str) -> bool:
+        """只允许打开项目 GitHub 的 Release 页面。"""
+
+        if not str(url).startswith(f"{REPOSITORY}/releases/"):
+            return False
+        return await asyncio.to_thread(open_browser, url)
 
     async def get_settings(self) -> dict[str, Any]:
         """返回当前配置及实际生效的保存根路径。"""
@@ -668,6 +1000,7 @@ class GuiBackend:
                     "download_record": manager.download_record,
                     "image_download": manager.image_download,
                     "video_download": manager.video_download,
+                    "audio_download": manager.audio_download,
                     "album_download_mode": manager.album_download_mode,
                     "cover_download": manager.cover_download,
                     "live_download": manager.live_download,
@@ -776,9 +1109,10 @@ class GuiBackend:
             "history_revision": self.history_revision,
             "logs": list(self.logs),
             "monitor": dict(self.monitor),
+            "rules": RULES.info(),
             "settings": self._settings_payload(),
             "about": {
-                "version": f"{VERSION_MAJOR}.{VERSION_MINOR}",
+                "version": f"{VERSION_MAJOR}.{VERSION_MINOR}.{VERSION_PATCH}",
                 "release": "Beta" if VERSION_BETA else "Stable",
                 "license": LICENCE,
                 "repository": REPOSITORY,
@@ -817,6 +1151,11 @@ class GuiApi:
 
         return self._backend.call(self._backend.copy_task_links(state))
 
+    def copy_text(self, text: str) -> bool:
+        """复制任意文本到系统剪贴板。"""
+
+        return self._backend.call(self._backend.copy_text(text))
+
     def browse_directory(self, directory: str = "") -> str:
         """打开系统目录选择器并返回用户选中的路径。"""
 
@@ -847,6 +1186,16 @@ class GuiApi:
         """取消一个仍处于 pending 状态的任务。"""
 
         return self._backend.call(self._backend.cancel_task(task_id))
+
+    def retry_tasks(self, states: list[str] | None = None) -> int:
+        """把失败任务重新加入队列。"""
+
+        return self._backend.call(self._backend.retry_tasks(states))
+
+    def retry_task(self, task_id: str) -> bool:
+        """重试单个失败任务。"""
+
+        return self._backend.call(self._backend.retry_task(task_id))
 
     def clear_finished(self) -> int:
         """清理已完成、失败、跳过或取消的任务。"""
@@ -885,6 +1234,16 @@ class GuiApi:
 
         return self._backend.call(self._backend.get_settings())
 
+    def check_rules(self) -> dict[str, Any]:
+        """手动检查规则热修。"""
+
+        return self._backend.call(self._backend.check_rules())
+
+    def restore_rules(self) -> dict[str, Any]:
+        """恢复内置规则。"""
+
+        return self._backend.call(self._backend.restore_rules())
+
     def get_translations(self) -> dict[str, Any]:
         """读取当前语言的 GUI 文案。"""
 
@@ -917,6 +1276,18 @@ class GuiApi:
         """检查远端版本并返回可展示的结果。"""
 
         return self._backend.call(self._backend.check_update())
+
+    def record_update_check(self, version: str = "", skipped: bool = False) -> None:
+        """记录检查时间或用户跳过的版本。"""
+
+        return self._backend.call(
+            self._backend.record_update_check(version, skipped)
+        )
+
+    def open_update_url(self, url: str) -> bool:
+        """打开更新下载页。"""
+
+        return self._backend.call(self._backend.open_update_url(url))
 
     def open_url(self, url: str) -> bool:
         """请求系统浏览器打开关于页允许展示的外部链接。"""

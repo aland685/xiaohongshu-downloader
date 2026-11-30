@@ -68,6 +68,27 @@ class Html:
     def format_url(url: str) -> str:
         return bytes(url, "utf-8").decode("unicode_escape")
 
+    async def request_url_once(
+        self,
+        url: str,
+        timeout: float | None = None,
+        proxy: str | None = None,
+    ) -> str:
+        """单次请求，不进入重试流程；用于后台补全历史标题。"""
+
+        headers = self.manager.get_headers(url)
+        try:
+            response = await self.client.get(
+                url,
+                headers=headers,
+                timeout=timeout or self.timeout,
+                proxy=self.proxy if proxy is None else proxy,
+            )
+            response.raise_for_status()
+            return response.text
+        except RequestException:
+            return ""
+
     def __request_url_with_cookie(
         self,
         url: str,

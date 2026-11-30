@@ -9,6 +9,7 @@ from ..module import (
     MASTER,
     PROJECT,
     PROMPT,
+    REPOSITORY,
 )
 from ..translation import _
 
@@ -30,43 +31,25 @@ class About(Screen):
     def compose(self) -> ComposeResult:
         yield Header()
         yield Label(
+            Text(PROJECT, style=MASTER),
+            classes="prompt",
+        )
+        yield Label(
             Text(
                 _(
-                    "如果 XHS-Downloader 对您有帮助，请考虑为它点个 Star，感谢您的支持！"
+                    "小红书作品下载工具，基于 XHS-Downloader 修改，遵循 GNU General Public License v3.0。"
                 ),
                 style=INFO,
             ),
             classes="prompt",
         )
         yield Label(
-            Text(_("Discord 社区"), style=PROMPT),
+            Text(_("开源协议：GNU General Public License v3.0"), style=PROMPT),
             classes="prompt",
         )
         yield Link(
-            _("邀请链接：") + "https://discord.com/invite/ZYtmgKud9Y",
-            url="https://discord.com/invite/ZYtmgKud9Y",
-            tooltip=_("点击访问"),
-        )
-        yield Label(
-            Text(_("作者的其他开源项目"), style=PROMPT),
-            classes="prompt",
-        )
-        yield Label(
-            Text("DouK-Downloader (抖音 / TikTok)", style=MASTER),
-            classes="prompt",
-        )
-        yield Link(
-            "https://github.com/JoeanAmier/TikTokDownloader",
-            url="https://github.com/JoeanAmier/TikTokDownloader",
-            tooltip=_("点击访问"),
-        )
-        yield Label(
-            Text("KS-Downloader (快手)", style=MASTER),
-            classes="prompt",
-        )
-        yield Link(
-            "https://github.com/JoeanAmier/KS-Downloader",
-            url="https://github.com/JoeanAmier/KS-Downloader",
+            _("项目源码：") + REPOSITORY,
+            url=REPOSITORY,
             tooltip=_("点击访问"),
         )
         yield Footer()

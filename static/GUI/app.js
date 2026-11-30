@@ -8,7 +8,7 @@
     const toastRegion = document.getElementById("toastRegion");
     const startupScreen = document.getElementById("startupScreen");
 
-    const viewNames = new Set(["new_task", "monitor", "queue", "history", "logs", "settings", "disclaimer", "about"]);
+    const viewNames = new Set(["new_task", "queue", "history", "logs", "settings", "disclaimer", "about"]);
 
     let uiTranslations = Object.create(null);
     let translatedUiInitialized = false;
@@ -74,10 +74,6 @@
 
     function setView(name, options = {}) {
         if (!viewNames.has(name)) return;
-        // 监听运行期间锁定其他页面，避免在监听模式下修改配置或创建冲突任务。
-        if (monitorMode && name !== "monitor" && !options.force) {
-            return;
-        }
         const page = document.querySelector(`.view[data-page="${name}"]`);
         if (!page) return;
 
@@ -110,18 +106,17 @@
 
     const monitorToggleButton = document.getElementById("monitorToggleButton");
     const monitorState = document.getElementById("monitorState");
-    const monitorEvents = document.getElementById("monitorEvents");
-    const monitorQueueEmpty = document.getElementById("monitorQueueEmpty");
-    const monitorFileDownloadList = document.getElementById("monitorFileDownloadList");
+    const monitorGlobal = document.getElementById("monitorGlobal");
 
     function renderMonitorState(active) {
-        // 监听页始终显示当前状态；active 仅控制按钮和状态指示，不影响队列展示。
+        // 监听状态在创建任务页显示，并在顶栏保留全局标记。
         monitorToggleButton.className = active ? "secondary-button danger-subtle" : "primary-button";
         monitorToggleButton.innerHTML = active
                                         ? `${icon("x")}${translateText("monitor.stop")}`
                                         : `${icon("play")}${translateText("monitor.start")}`;
         monitorState.classList.toggle("inactive", !active);
         monitorState.innerHTML = `<i></i><span>${translateText(active ? "monitor.active" : "monitor.inactive")}</span>`;
+        monitorGlobal.hidden = !active;
     }
 
     monitorToggleButton.addEventListener("click", () => {
@@ -246,10 +241,45 @@
         });
     });
 
+    urlInput.addEventListener("contextmenu", (event) => {
+        showContextMenu(event, [
+            {
+                label: translateText("context.paste"),
+                action: () => runNativeAction(async () => {
+                    const content = await nativeApi.paste_content();
+                    if (content) insertTextAtCursor(urlInput, content);
+                    urlInput.focus();
+                }),
+            },
+            {
+                label: translateText("context.paste_process"),
+                action: () => runNativeAction(async () => {
+                    const content = await nativeApi.paste_content();
+                    if (!content) return;
+                    urlInput.value = content;
+                    updateCreateButton();
+                    const created = await nativeApi.create_tasks(content, getImageIndex());
+                    if (!created.length) throw new Error(translateText("toast.no_supported_link"));
+                    urlInput.value = "";
+                    indexInput.value = "";
+                    updateCreateButton();
+                }),
+            },
+            {
+                label: translateText("context.clear"),
+                action: () => {
+                    urlInput.value = "";
+                    indexInput.value = "";
+                    updateCreateButton();
+                    urlInput.focus();
+                },
+            },
+        ]);
+    });
+
     // 任务队列和文件下载区使用独立的滚动容器，避免条目增加时改变页面整体高度。
     const queueList = document.getElementById("queueList");
     const queueEmpty = document.getElementById("queueEmpty");
-    const fileDownloadList = document.getElementById("fileDownloadList");
     let currentQueueFilter = "all";
 
     const listScrollStates = new WeakMap();
@@ -344,6 +374,7 @@
         const skipped = counts.skipped;
         const visible = items.filter((item) => !item.hidden).length;
 
+        document.getElementById("processingMetric").innerHTML = `${processing} <small>${translateText("unit.item")}</small>`;
         document.getElementById("pendingMetric").innerHTML = `${pending} <small>${translateText("unit.item")}</small>`;
         document.getElementById("successMetric").innerHTML = `${success} <small>${translateText("unit.item")}</small>`;
         document.getElementById("failedMetric").innerHTML = `${failed} <small>${translateText("unit.item")}</small>`;
@@ -376,32 +407,70 @@
         });
     });
 
-    let currentMonitorFilter = "all";
+    const contextMenu = document.getElementById("contextMenu");
 
-    function refreshMonitorQueue() {
-        // 监听页仅展示 source=monitor 的任务，状态筛选规则与主队列保持一致。
-        const items = [...monitorEvents.querySelectorAll(".queue-item")];
-        items.forEach((item) => {
-            item.hidden = !matchesQueueFilter(item.dataset.state, currentMonitorFilter);
-        });
-        const visible = items.filter((item) => !item.hidden).length;
-        monitorQueueEmpty.querySelector("strong").textContent = translateText(
-            currentMonitorFilter === "all" ? "monitor.queue_empty" : "queue.current_filter_empty",
-        );
-        monitorEvents.hidden = visible === 0;
-        monitorQueueEmpty.hidden = visible !== 0;
+    function hideContextMenu() {
+        contextMenu.hidden = true;
+        contextMenu.replaceChildren();
     }
 
-    document.getElementById("monitorQueueFilters").addEventListener("click", (event) => {
-        const button = event.target.closest("[data-filter]");
-        if (!button) return;
-        currentMonitorFilter = button.dataset.filter;
-        document.querySelectorAll("#monitorQueueFilters button")
-                .forEach((item) => item.classList.toggle("active", item === button));
-        refreshMonitorQueue();
-    });
+    function showContextMenu(event, items) {
+        // 统一的作品右键菜单：当前只提供复制作品地址。
+        event.preventDefault();
+        contextMenu.replaceChildren();
+        items.forEach((entry) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "context-menu-item";
+            button.textContent = entry.label;
+            button.disabled = Boolean(entry.disabled);
+            button.addEventListener("click", () => {
+                hideContextMenu();
+                if (!entry.disabled) void entry.action();
+            });
+            contextMenu.append(button);
+        });
+        contextMenu.hidden = false;
+        contextMenu.style.left = "0px";
+        contextMenu.style.top = "0px";
+        const rect = contextMenu.getBoundingClientRect();
+        const x = Math.min(event.clientX, window.innerWidth - rect.width - 8);
+        const y = Math.min(event.clientY, window.innerHeight - rect.height - 8);
+        contextMenu.style.left = `${Math.max(8, x)}px`;
+        contextMenu.style.top = `${Math.max(8, y)}px`;
+    }
 
-    // 下载记录仅包含作品 ID；搜索、总数和分页信息均由数据库查询结果决定。
+    async function copyText(text) {
+        if (!text) {
+            showToast(translateText("toast.no_address"), "warning");
+            return;
+        }
+        try {
+            await nativeApi.copy_text(text);
+            showToast(translateText("toast.address_copied"));
+        } catch (error) {
+            showToast(error instanceof Error ? error.message : String(error), "warning");
+        }
+    }
+
+    function bindNoteContextMenu(element, url) {
+        element.oncontextmenu = (event) => {
+            showContextMenu(event, [{
+                label: translateText("context.copy_address"),
+                disabled: !url,
+                action: () => copyText(url),
+            }]);
+        };
+    }
+
+    document.addEventListener("click", hideContextMenu);
+    document.addEventListener("scroll", hideContextMenu, true);
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") hideContextMenu();
+    });
+    window.addEventListener("blur", hideContextMenu);
+
+    // 下载记录包含作品标题、ID、状态和时间；搜索、总数和分页信息均由数据库查询结果决定。
     const historySearch = document.getElementById("historySearch");
     const historyBody = document.getElementById("historyBody");
     const historyEmpty = document.getElementById("historyEmpty");
@@ -430,7 +499,7 @@
     function selectedHistoryIds() {
         return recordRows()
             .filter((row) => row.querySelector(".record-select").checked)
-            .map((row) => row.querySelector("code").textContent);
+            .map((row) => row.dataset.noteId);
     }
 
     function updateRecordSummary() {
@@ -492,7 +561,7 @@
     }
 
     function renderNativeHistoryPage(result) {
-        // 后端每次最多返回 100 个 ID，前端负责生成紧凑且可整体选中的记录行。
+        // 后端返回带标题、原地址、状态和时间的记录对象。
         setHistoryEnabled(result.enabled !== false);
         if (!historyEnabled) return;
         historyTotal = Number(result.total);
@@ -501,10 +570,12 @@
         historyPageCount = Number(result.page_count);
         historyQuery = String(result.query);
         historyBody.replaceChildren();
-        result.items.forEach((id) => {
+        result.items.forEach((record) => {
             const row = document.createElement("li");
             row.className = "history-record";
             row.tabIndex = 0;
+            row.dataset.noteId = record.id;
+            row.dataset.url = record.url || "";
             const label = document.createElement("span");
             label.className = "record-checkbox";
             const checkbox = document.createElement("input");
@@ -515,9 +586,26 @@
             mark.className = "checkmark";
             mark.innerHTML = icon("check");
             label.append(checkbox, mark);
+            const title = document.createElement("span");
+            title.className = "note-title";
+            const titleStatus = record.title_status || (record.title ? "ok" : "pending");
+            title.textContent = record.title || (
+                titleStatus === "failed" ?
+                translateText("note.title_failed") : translateText("note.title_resolving")
+            );
+            title.title = record.title || record.id;
             const code = document.createElement("code");
-            code.textContent = id;
-            row.append(label, code);
+            code.className = "note-id";
+            code.textContent = record.id;
+            const status = document.createElement("span");
+            const state = record.status || "success";
+            status.className = `status-text ${statusClass(state)}`;
+            status.textContent = translateText(statusLabels[state] || "queue.success");
+            const time = document.createElement("span");
+            time.className = "note-time";
+            time.textContent = record.updated_at || "";
+            row.append(label, title, code, status, time);
+            bindNoteContextMenu(row, record.url);
             historyBody.append(row);
         });
         const hasRows = recordRows().length > 0;
@@ -669,6 +757,8 @@
         settingsScrollTarget = null;
     }, {passive: true});
     settingsPanel?.addEventListener("scroll", updateSettingsNavigation, {passive: true});
+    settingsPanel?.addEventListener("input", updateSettingsButtons);
+    settingsPanel?.addEventListener("change", updateSettingsButtons);
     window.addEventListener("resize", updateSettingsNavigation);
 
     // 文件命名字段可在“启用”和“未启用”两栏之间拖拽，启用栏顺序即配置保存顺序。
@@ -682,6 +772,7 @@
     function updateNameFormatCounts() {
         document.getElementById("enabledNameFieldCount").textContent = String(enabledNameFields.children.length);
         document.getElementById("disabledNameFieldCount").textContent = String(disabledNameFields.children.length);
+        updateSettingsButtons();
     }
 
     function placeNameFormatToken(zone, target, clientX, clientY) {
@@ -811,7 +902,6 @@
 
     function initializeTranslatedUi() {
         refreshQueue();
-        refreshMonitorQueue();
         updateRecordSelection();
         renderMonitorState(monitorMode);
         if (!translatedUiInitialized) {
@@ -825,8 +915,25 @@
     let nativeApi = null;
     let bridgeRefreshBusy = false;
     let settingsLoaded = false;
+    let settingsBaseline = "";
+    let lastUpdateCheck = "";
+    let skippedVersion = "";
+    let currentUpdateResult = null;
+    let updateCheckRunning = false;
+    const saveSettingsButton = document.getElementById("saveSettings");
+    const discardSettingsButton = document.getElementById("discardSettings");
     let lastLogKey = null;
     let stateRefreshTimer = null;
+
+    function updateSettingsButtons() {
+        // 表单与已加载配置一致时，保存和放弃更改都不可用。
+        saveSettingsButton.disabled = true;
+        discardSettingsButton.disabled = true;
+        if (settingsBaseline === "") return;
+        const dirty = JSON.stringify(collectNativeSettings()) !== settingsBaseline;
+        saveSettingsButton.disabled = !dirty;
+        discardSettingsButton.disabled = !dirty;
+    }
 
     const statusLabels = {
         processing: "queue.processing",
@@ -852,47 +959,153 @@
         return `${(value / (1024 ** 2)).toFixed(2)} MB`;
     }
 
+    function formatSpeed(value) {
+        const speed = Number(value);
+        if (!Number.isFinite(speed) || speed <= 0) return "";
+        if (speed >= 1024 ** 2) return `${(speed / 1024 ** 2).toFixed(1)} MB/s`;
+        if (speed >= 1024) return `${(speed / 1024).toFixed(0)} KB/s`;
+        return `${Math.round(speed)} B/s`;
+    }
+
+    function formatEta(value) {
+        const seconds = Number(value);
+        if (!Number.isFinite(seconds) || seconds < 0) return "";
+        if (seconds < 60) {
+            return formatTranslated("progress.remaining", [`${Math.max(1, Math.round(seconds))}s`]);
+        }
+        const minutes = Math.floor(seconds / 60);
+        const rest = Math.round(seconds % 60);
+        return formatTranslated("progress.remaining", [`${minutes}m ${rest}s`]);
+    }
+
+    function taskStatusKey(task) {
+        // 下载完成但仍在提取音频时显示“收尾中”。
+        if (task.state === "processing" && Number(task.progress?.percent) >= 100) {
+            return "queue.finishing";
+        }
+        return statusLabels[task.state];
+    }
+
+    function buildTaskProgress(task) {
+        const progress = task.progress || {};
+        const wrap = document.createElement("div");
+        wrap.className = "task-progress";
+        const state = task.state;
+        const percentValue = Number(progress.percent);
+        const completed = Number(progress.completed_bytes) || 0;
+        const total = Number(progress.total_bytes) || 0;
+        const hasFiles = Number(progress.file_count) > 0;
+        if (!["processing", "success"].includes(state)
+            || (!hasFiles && !completed && progress.percent == null)) {
+            const empty = document.createElement("span");
+            empty.className = "progress-empty";
+            empty.textContent = "—";
+            wrap.append(empty);
+            return wrap;
+        }
+        const track = document.createElement("div");
+        track.className = "progress-track";
+        if (state === "success") track.classList.add("completed");
+        const fill = document.createElement("i");
+        const known = progress.percent !== null
+            && progress.percent !== undefined
+            && Number.isFinite(percentValue);
+        if (known && percentValue >= 100) track.classList.add("completed");
+        if (known) {
+            fill.style.width = `${Math.max(0, Math.min(100, percentValue))}%`;
+        } else {
+            track.classList.add("indeterminate");
+        }
+        track.append(fill);
+        const meta = document.createElement("div");
+        meta.className = "progress-meta";
+        const percent = document.createElement("strong");
+        percent.textContent = known
+            ? `${Math.round(percentValue)}%`
+            : translateText("progress.calculating");
+        meta.append(percent);
+        if (total > 0) {
+            const size = document.createElement("span");
+            size.textContent = `${formatBytes(completed)} / ${formatBytes(total)}`;
+            meta.append(size);
+        } else if (completed > 0) {
+            const size = document.createElement("span");
+            size.textContent = formatBytes(completed);
+            meta.append(size);
+        }
+        const speed = formatSpeed(progress.speed);
+        if (state === "processing" && speed) {
+            const speedText = document.createElement("span");
+            speedText.textContent = speed;
+            meta.append(speedText);
+        }
+        if (state === "processing" && progress.eta != null && Number(progress.eta) >= 0) {
+            const eta = document.createElement("span");
+            eta.textContent = formatEta(progress.eta);
+            meta.append(eta);
+        }
+        if (Number(progress.file_count) > 1) {
+            const files = document.createElement("span");
+            files.textContent = formatTranslated("progress.files", [progress.file_count]);
+            meta.append(files);
+        }
+        wrap.append(track, meta);
+        return wrap;
+    }
+
     function fillNativeQueueItem(item, task) {
-        // 根据后端任务快照创建主队列条目；仅 pending 任务显示取消按钮。
+        // 根据后端任务快照创建主队列条目：标题、作品 ID、状态和操作。
         item.replaceChildren();
         item.dataset.state = task.state;
         item.dataset.taskId = task.task_id;
-
-        const symbol = document.createElement("span");
-        symbol.className = "queue-symbol";
-        symbol.innerHTML = icon("link");
-        const detail = document.createElement("div");
-        detail.className = "queue-detail";
-        const link = document.createElement("code");
-        link.textContent = task.display_text;
-        link.title = task.url || task.display_text;
-        const stateLine = document.createElement("div");
-        stateLine.className = "queue-state-line";
+        item.dataset.url = task.url || "";
+        item.dataset.noteId = task.note_id || "";
+        const title = document.createElement("span");
+        title.className = "note-title";
+        title.textContent = task.title || (
+            task.state === "processing" ? translateText("note.fetching_data") :
+            task.state === "pending" ? translateText("note.waiting") :
+            translateText("note.unknown_title")
+        );
+        title.title = task.title || task.url || task.note_id || "";
+        const noteId = document.createElement("code");
+        noteId.className = "note-id";
+        noteId.textContent = task.note_id || translateText("note.unknown_id");
+        noteId.title = task.note_id || "";
         const state = document.createElement("span");
         state.className = `status-text ${statusClass(task.state)}`;
-        state.textContent = translateText(statusLabels[task.state]);
-        stateLine.append(state);
-        detail.append(link, stateLine);
-        item.append(symbol, detail);
+        state.textContent = translateText(taskStatusKey(task));
+        const progress = buildTaskProgress(task);
+        const actions = document.createElement("span");
+        actions.className = "note-actions";
         if (task.state === "pending") {
-            const actions = document.createElement("div");
-            actions.className = "queue-actions";
             const cancel = document.createElement("button");
             cancel.className = "icon-button danger-icon";
             cancel.type = "button";
             cancel.dataset.action = "cancel";
             cancel.innerHTML = icon("x");
+            cancel.title = translateText("queue.cancel");
             actions.append(cancel);
-            item.append(actions);
+        } else if (task.state === "failed") {
+            const retry = document.createElement("button");
+            retry.className = "icon-text-button";
+            retry.type = "button";
+            retry.dataset.action = "retry";
+            retry.innerHTML = `${icon("refresh")}${translateText("queue.retry")}`;
+            actions.append(retry);
         }
+        item.append(title, noteId, state, progress, actions);
+        bindNoteContextMenu(item, task.url);
     }
 
     function updateNativeQueueItem(item, task) {
         const renderKey = JSON.stringify([
                                              task.task_id,
-                                             task.display_text,
+                                             task.title,
+                                             task.note_id,
                                              task.url,
                                              task.state,
+                                             task.progress,
                                          ]);
         if (item.dataset.renderKey === renderKey) return;
         item.dataset.renderKey = renderKey;
@@ -909,9 +1122,11 @@
     function updateNativeCompactTask(item, task) {
         const renderKey = JSON.stringify([
                                              task.task_id,
-                                             task.display_text,
+                                             task.title,
+                                             task.note_id,
                                              task.url,
                                              task.state,
+                                             task.progress,
                                          ]);
         if (item.dataset.renderKey === renderKey) return;
         item.dataset.renderKey = renderKey;
@@ -923,14 +1138,30 @@
         const primary = document.createElement("div");
         primary.className = "task-primary";
         const link = document.createElement("code");
-        link.textContent = task.display_text;
-        link.title = task.url || task.display_text;
+        link.textContent = task.title || (
+            task.state === "processing" ? translateText("note.fetching_data") :
+            task.state === "pending" ? translateText("note.waiting") :
+            translateText("note.unknown_title")
+        );
+        link.title = task.title || task.url || task.note_id || "";
         primary.append(link);
+        const progress = task.progress || {};
+        if (task.state === "processing" && Number(progress.file_count) > 0) {
+            const line = document.createElement("div");
+            line.className = "progress-line compact-progress";
+            if (progress.percent == null) line.classList.add("indeterminate");
+            const fill = document.createElement("i");
+            if (progress.percent != null) {
+                fill.style.width = `${Math.max(0, Math.min(100, Number(progress.percent)))}%`;
+            }
+            line.append(fill);
+            primary.append(line);
+        }
         const state = document.createElement("span");
         state.className = `status-text ${statusClass(task.state)}`;
         if (task.state === "success") state.innerHTML = icon("check");
         else state.append(document.createElement("i"));
-        state.append(document.createTextNode(translateText(statusLabels[task.state])));
+        state.append(document.createTextNode(translateText(taskStatusKey(task))));
         item.append(symbol, primary, state);
     }
 
@@ -1008,11 +1239,10 @@
         if (count) count.textContent = `${files.length} ${translateText("unit.file")}`;
     }
 
-    function renderNativeTaskLists(tasks, files) {
-        // 使用一次状态快照同时刷新主队列、监听队列及两个文件下载区域。
+    function renderNativeTaskLists(tasks) {
+        // 使用一次状态快照刷新主队列和首页摘要。
         const visibleTasks = tasks.filter((task) => task.state !== "cancelled").reverse();
         const queueShouldStickToTop = followsTop(queueList);
-        const monitorShouldStickToTop = followsTop(monitorEvents);
         preserveTopScroll(queueList, queueShouldStickToTop, () => {
             syncKeyedList(
                 queueList,
@@ -1043,20 +1273,6 @@
         });
         document.getElementById("dashboardTaskCount").textContent = `${visibleTasks.length} ${translateText(
             "unit.item")}`;
-        const monitorTasks = visibleTasks.filter((task) => task.source === "monitor");
-        preserveTopScroll(monitorEvents, monitorShouldStickToTop, () => {
-            syncKeyedList(
-                monitorEvents,
-                monitorTasks,
-                (task) => task.task_id,
-                createNativeQueueItem,
-                updateNativeQueueItem,
-            );
-            refreshMonitorQueue();
-        });
-        const monitorIds = new Set(monitorTasks.map((task) => task.task_id));
-        renderNativeFiles(fileDownloadList, files);
-        renderNativeFiles(monitorFileDownloadList, files.filter((file) => monitorIds.has(file.task_id)));
     }
 
     function renderNativeLogs(logs) {
@@ -1090,7 +1306,10 @@
 
     document.getElementById("settingsAlbumDownloadMode").addEventListener("click", (event) => {
         const button = event.target.closest("[data-mode]");
-        if (button) setAlbumDownloadMode(button.dataset.mode);
+        if (button) {
+            setAlbumDownloadMode(button.dataset.mode);
+            updateSettingsButtons();
+        }
     });
 
     function applyNativeSettings(settings) {
@@ -1101,6 +1320,8 @@
         applyNameFormat(settings.name_format);
         document.getElementById("settingsImageDownload").checked = Boolean(settings.image_download);
         document.getElementById("settingsVideoDownload").checked = Boolean(settings.video_download);
+        document.getElementById("settingsAudioDownload").checked = Boolean(settings.audio_download);
+        document.getElementById("settingsMediaSplit").checked = Boolean(settings.media_split);
         setAlbumDownloadMode(settings.album_download_mode);
         document.getElementById("settingsLiveDownload").checked = Boolean(settings.live_download);
         document.getElementById("settingsCoverDownload").checked = Boolean(settings.cover_download);
@@ -1122,7 +1343,11 @@
         document.getElementById("settingsLanguage").value = settings.language;
         document.getElementById("settingsScriptServer").checked = Boolean(settings.script_server);
         document.getElementById("settingsProxyDownload").checked = Boolean(settings.proxy_download);
+        lastUpdateCheck = settings.last_update_check || "";
+        skippedVersion = settings.skipped_version || "";
         settingsLoaded = true;
+        settingsBaseline = JSON.stringify(collectNativeSettings());
+        updateSettingsButtons();
     }
 
     async function refreshUiTranslations() {
@@ -1155,6 +1380,8 @@
             name_format: nameFormat,
             image_download: document.getElementById("settingsImageDownload").checked,
             video_download: document.getElementById("settingsVideoDownload").checked,
+            audio_download: document.getElementById("settingsAudioDownload").checked,
+            media_split: document.getElementById("settingsMediaSplit").checked,
             album_download_mode: document.querySelector(
                 "#settingsAlbumDownloadMode button[aria-pressed='true']"
             ).dataset.mode,
@@ -1182,21 +1409,63 @@
     }
 
     function renderNativeMonitor(monitor) {
-        // 后端状态是监听模式的唯一来源，前端 monitorMode 仅作为交互状态镜像。
-        const active = Boolean(monitor.active);
-        const wasActive = monitorMode;
-        monitorMode = active;
-        document.querySelectorAll(".nav-item").forEach((button) => {
-            button.disabled = active;
-        });
-        if (active !== wasActive) setView("monitor", {force: true});
-        renderMonitorState(active);
+        // 后端状态是监听模式的唯一来源；监听期间不再锁定页面。
+        monitorMode = Boolean(monitor.active);
+        renderMonitorState(monitorMode);
         document.getElementById("monitorCreated").innerHTML = `${monitor.created} <small>${translateText(
             "unit.item")}</small>`;
     }
 
-    function renderNativeAbout(about) {
-        // 关于页的版本、发布类型和仓库信息均来自后端常量，避免在 HTML 中固化。
+    function applyRulesInfo(rules) {
+        if (!rules) return;
+        document.getElementById("rulesVersion").textContent = rules.version
+            ? `#${rules.version}` : "-";
+        document.getElementById("rulesUpdated").textContent = rules.updated_at || "-";
+        const sourceKeys = {
+            builtin: "rules.source_builtin",
+            cache: "rules.source_cache",
+            remote: "rules.source_remote",
+        };
+        document.getElementById("rulesSource").textContent = translateText(
+            sourceKeys[rules.source] || "rules.source_builtin");
+        const error = document.getElementById("rulesError");
+        error.textContent = rules.error || "";
+        error.hidden = !rules.error;
+    }
+
+    function showUpdateDialog(result) {
+        currentUpdateResult = result;
+        document.getElementById("updateModalTitle").textContent = result.title || "";
+        document.getElementById("updateModalMessage").textContent = result.message || "";
+        const modal = document.getElementById("updateModal");
+        if (!modal.open) modal.showModal();
+    }
+
+    async function maybeCheckUpdate() {
+        // 启动后 24 小时内最多检查一次；失败不打扰用户。
+        if (!nativeApi || updateCheckRunning) return;
+        const last = Date.parse(lastUpdateCheck);
+        if (Number.isFinite(last) && Date.now() - last < 24 * 60 * 60 * 1000) {
+            return;
+        }
+        updateCheckRunning = true;
+        try {
+            const result = await nativeApi.check_update();
+            await nativeApi.record_update_check(result.version || "", false);
+            lastUpdateCheck = new Date().toISOString();
+            if (result.status === "ok"
+                && ["update_available", "stable_available"].includes(result.kind)
+                && result.version !== skippedVersion) {
+                showUpdateDialog(result);
+            }
+        } catch (error) {
+            // 启动检查失败时保持安静。
+        } finally {
+            updateCheckRunning = false;
+        }
+    }
+
+    function renderNativeAbout(about) {        // 关于页的版本、发布类型和仓库信息均来自后端常量，避免在 HTML 中固化。
         const version = String(about.version);
         const release = String(about.release);
         document.getElementById("aboutVersion").textContent = [version, release].filter(Boolean).join(" ");
@@ -1217,7 +1486,7 @@
 
     function applyNativeState(state) {
         // 应用一次完整状态快照；仅在 revision 变化时重新查询下载记录数据库。
-        renderNativeTaskLists(state.tasks, state.files);
+        renderNativeTaskLists(state.tasks);
         const enabled = Boolean(state.history_enabled);
         const revision = Number(state.history_revision);
         const shouldRefreshHistory = enabled && (lastHistoryRevision !== revision || !historyEnabled);
@@ -1230,6 +1499,7 @@
         }
         renderNativeLogs(state.logs);
         applyNativeSettings(state.settings);
+        applyRulesInfo(state.rules);
         renderNativeMonitor(state.monitor);
         renderNativeAbout(state.about);
     }
@@ -1285,6 +1555,9 @@
                 disclaimerModal.close();
                 await refreshNativeState();
                 startStatePolling();
+                window.setTimeout(() => {
+                    void maybeCheckUpdate();
+                }, 1500);
             } catch (error) {
                 const message = error instanceof Error ? error.message : String(error);
                 showToast(message, "warning");
@@ -1301,6 +1574,25 @@
                 showToast(message, "warning");
             }
         })();
+    });
+
+    document.getElementById("updateLater").addEventListener("click", () => {
+        const result = currentUpdateResult;
+        document.getElementById("updateModal").close();
+        if (result?.version) {
+            skippedVersion = result.version;
+            void nativeApi.record_update_check(result.version, true);
+        }
+    });
+
+    document.getElementById("updateDownload").addEventListener("click", () => {
+        const result = currentUpdateResult;
+        if (!result?.url) return;
+        void runNativeAction(async () => {
+            const opened = await nativeApi.open_update_url(result.url);
+            if (!opened) throw new Error(translateText("toast.browser_unavailable"));
+            document.getElementById("updateModal").close();
+        });
     });
 
     // 事件代理统一把桌面端操作转发到 PyWebView API。
@@ -1321,6 +1613,18 @@
             });
             return;
         }
+        const retryButton = button.closest("[data-action='retry']");
+        if (retryButton) {
+            const taskId = retryButton.closest(".queue-item")?.dataset.taskId;
+            if (!taskId) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            void runNativeAction(async () => {
+                const retried = await nativeApi.retry_task(taskId);
+                if (!retried) showToast(translateText("toast.retry_failed"), "warning");
+            });
+            return;
+        }
         if (button.dataset.aboutKey) {
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -1330,13 +1634,38 @@
             });
             return;
         }
+        if (id === "checkRules") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            void runNativeAction(async () => {
+                const result = await nativeApi.check_rules();
+                applyRulesInfo(result.rules);
+                if (!result.ok) throw new Error(result.error);
+                showToast(formatTranslated("rules.checked", [result.rules.version]));
+            }, {loading: true});
+            return;
+        }
+        if (id === "restoreRules") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (!window.confirm(translateText("rules.restore_confirm"))) return;
+            void runNativeAction(async () => {
+                const result = await nativeApi.restore_rules();
+                applyRulesInfo(result.rules);
+                showToast(translateText("rules.restored"));
+            }, {loading: true});
+            return;
+        }
         if (id === "browseWorkPath") {
             event.preventDefault();
             event.stopImmediatePropagation();
             void runNativeAction(async () => {
                 const input = document.getElementById("settingsWorkPath");
                 const selected = await nativeApi.browse_directory(input.value);
-                if (selected) input.value = selected;
+                if (selected) {
+                    input.value = selected;
+                    updateSettingsButtons();
+                }
             });
         } else if (id === "confirmDeleteHistory") {
             event.preventDefault();
@@ -1355,6 +1684,13 @@
             void runNativeAction(async () => {
                 await nativeApi.clear_finished();
             });
+        } else if (id === "retryFailed") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            void runNativeAction(async () => {
+                const retried = await nativeApi.retry_tasks(["failed"]);
+                if (!retried) showToast(translateText("toast.no_failed_tasks"), "warning");
+            });
         } else if (id === "openDownloadFolder") {
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -1369,7 +1705,10 @@
                 const result = await nativeApi.save_settings(collectNativeSettings());
                 if (!result.ok) throw new Error(result.error);
                 settingsLoaded = false;
+                settingsBaseline = "";
+                updateSettingsButtons();
                 await refreshUiTranslations();
+                applyNativeSettings(result.settings);
                 showToast(translateText("settings.saved"));
             }, {loading: true});
         } else if (id === "discardSettings") {
@@ -1377,6 +1716,8 @@
             event.stopImmediatePropagation();
             void runNativeAction(async () => {
                 settingsLoaded = false;
+                settingsBaseline = "";
+                updateSettingsButtons();
                 applyNativeSettings(await nativeApi.get_settings());
                 showToast(translateText("settings.discarded"));
             });
@@ -1393,11 +1734,15 @@
                         setUpdateResult(result.message, "warning");
                         return;
                     }
+                    await nativeApi.record_update_check(result.version || "", false);
                     const updateAvailable = ["update_available", "stable_available", "development_current"].includes(
                         result.kind);
                     const tone = updateAvailable ? "warning" : "success";
                     const title = result.title;
                     setUpdateResult(`${title}: ${result.message}`, tone);
+                    if (["update_available", "stable_available"].includes(result.kind)) {
+                        showUpdateDialog(result);
+                    }
                 } catch (error) {
                     const message = error?.message || String(error);
                     setUpdateResult(`${translateText("update.failed")}: ${message}`, "error");
@@ -1421,6 +1766,9 @@
             }
             await refreshNativeState();
             startStatePolling();
+            window.setTimeout(() => {
+                void maybeCheckUpdate();
+            }, 1500);
         })().catch((error) => {
             startupScreen.hidden = true;
             showToast(translateText("toast.language_load_failed"), "warning");

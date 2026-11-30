@@ -6,15 +6,20 @@ from .model import (
 )
 from .recorder import DataRecorder
 from .recorder import IDRecorder
+from .rules import RULES, Rules
 from .recorder import MapRecorder
 from .mapping import Mapping
 from .settings import Settings
 from .static import (
     VERSION_MAJOR,
     VERSION_MINOR,
+    VERSION_PATCH,
     VERSION_BETA,
+    APP_ROOT,
+    DATA_ROOT,
     ROOT,
     VOLUME,
+    APP_NAME,
     REPOSITORY,
     LICENCE,
     RELEASES,
@@ -48,6 +53,9 @@ from .auth import generate_auth_token, verify_auth_token
 
 __all__ = [
     "Account",
+    "APP_NAME",
+    "APP_ROOT",
+    "DATA_ROOT",
     "DataRecorder",
     "ERROR",
     "ExtractData",
@@ -72,12 +80,15 @@ __all__ = [
     "RELEASES",
     "REPOSITORY",
     "ROOT",
+    "RULES",
+    "Rules",
     "ScriptServer",
     "Settings",
     "USERSCRIPT",
     "VERSION_BETA",
     "VERSION_MAJOR",
     "VERSION_MINOR",
+    "VERSION_PATCH",
     "VOLUME",
     "WARNING",
     "__VERSION__",

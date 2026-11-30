@@ -62,10 +62,25 @@ def compare_versions(
     target_version: str,
     is_development: bool,
 ) -> int:
-    """比较两个主版本号，返回正式版更新状态码。"""
+    """比较两个三段版本号，返回正式版更新状态码。"""
 
-    current = tuple(map(int, current_version.removeprefix("v").split(".")[:2]))
-    target = tuple(map(int, target_version.removeprefix("v").split(".")[:2]))
+    def parse(value: str) -> tuple[int, int, int]:
+        parts = value.removeprefix("v").split(".")
+        numbers = []
+        for part in parts[:3]:
+            digits = ""
+            for char in part:
+                if char.isdigit():
+                    digits += char
+                else:
+                    break
+            numbers.append(int(digits) if digits else 0)
+        while len(numbers) < 3:
+            numbers.append(0)
+        return tuple(numbers)  # type: ignore[return-value]
+
+    current = parse(current_version)
+    target = parse(target_version)
     if target > current:
         return 4
     if target == current:
